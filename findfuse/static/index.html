@@ -1,0 +1,3073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1220" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>FindFuse - AI Lost &amp; Found</title>
+<script>
+try {
+  if (localStorage.getItem('findfuse_theme') === 'dark') {
+    document.documentElement.classList.add('dark');
+  }
+  const savedLang = localStorage.getItem('findfuse_lang');
+  if (savedLang === 'hi' || savedLang === 'kn' || savedLang === 'en') {
+    document.documentElement.lang = savedLang;
+  }
+} catch (e) {}
+</script>
+<link rel="stylesheet" href="/static/tailwind.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  h1, h2, .font-display { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; }
+  #mapPicker, #itemMap, .leaflet-container { position: relative; z-index: 0; isolation: isolate; }
+  body {
+    background:
+      radial-gradient(950px 440px at 8% -4%, rgba(99, 102, 241, 0.085), transparent 60%),
+      radial-gradient(820px 400px at 94% 2%, rgba(245, 185, 66, 0.095), transparent 55%),
+      linear-gradient(180deg, #f8fafd 0%, #f3f6fb 100%);
+    min-height: 100vh;
+  }
+  header.app-header {
+    background: rgba(11, 18, 32, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px -18px rgba(11, 18, 32, 0.6);
+  }
+  .card {
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 26px -20px rgba(15, 23, 42, 0.18);
+  }
+  .card-hover {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+  }
+  .card-hover:hover {
+    transform: translateY(-3px);
+    border-color: rgba(79, 70, 229, 0.24);
+    box-shadow: 0 16px 32px -20px rgba(15, 23, 42, 0.24), 0 4px 12px -4px rgba(79, 70, 229, 0.08);
+  }
+  .field {
+    border-radius: 0.75rem;
+    border: 1px solid #dbe2ec;
+    background: #ffffff;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  }
+  .field:hover { border-color: #c2cddb; }
+  .field:focus {
+    outline: none;
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+  }
+  .btn {
+    transition: transform 0.15s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.55);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #1e293b 0%, #312e81 100%);
+    box-shadow: 0 10px 20px -8px rgba(49, 46, 129, 0.45);
+  }
+  .btn-amber {
+    background: linear-gradient(135deg, #f5b942 0%, #f59e0b 100%);
+    box-shadow: 0 6px 16px -8px rgba(245, 158, 11, 0.65);
+  }
+  .btn-amber:hover:not(:disabled) {
+    filter: brightness(1.04);
+    box-shadow: 0 10px 20px -8px rgba(245, 158, 11, 0.75);
+  }
+  .hero-shell {
+    background:
+      radial-gradient(520px 320px at 88% 12%, rgba(245, 185, 66, 0.16), transparent 60%),
+      radial-gradient(480px 300px at 14% 92%, rgba(99, 102, 241, 0.22), transparent 60%),
+      linear-gradient(135deg, #0b1220 0%, #122139 52%, #1a3556 100%);
+    box-shadow: 0 24px 48px -24px rgba(11, 18, 32, 0.65);
+  }
+  .hero-action {
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .hero-action:hover {
+    transform: translateY(-2px);
+    background: #ffffff;
+    box-shadow: 0 18px 32px -16px rgba(0, 0, 0, 0.38);
+  }
+  .toast-pos {
+    top: 4.75rem;
+    right: 1rem;
+    left: auto;
+    transform: none;
+    max-width: calc(100vw - 2rem);
+  }
+  @media (max-width: 639px) {
+    .toast-pos { left: 1rem; right: 1rem; }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in { animation: fadeUp 0.24s ease-out both; }
+  .agent-grid {
+    display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.35rem;
+    scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  }
+  .agent-grid::-webkit-scrollbar { height: 4px; }
+  .agent-grid::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  .agent-step-card {
+    flex: 0 0 76%; scroll-snap-align: start;
+    border-top: 3px solid transparent;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .agent-step-card:hover { transform: translateY(-2px); }
+  @media (min-width: 640px) {
+    .agent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; padding-bottom: 0; }
+    .agent-step-card { flex: initial; }
+  }
+  @media (min-width: 1024px) {
+    .agent-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  }
+  .city-strip {
+    display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.25rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .city-strip::-webkit-scrollbar { display: none; }
+  .city-chip {
+    white-space: nowrap; padding: 0.35rem 0.75rem; border-radius: 9999px;
+    font-size: 11.5px; font-weight: 700; border: 1px solid #e2e8f0;
+    background: #fff; color: #475569; cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .city-chip:hover { border-color: #c7d2fe; color: #4338ca; background: #eef2ff; }
+  .city-chip.active { background: #0b1220; color: #fff; border-color: #0b1220; box-shadow: 0 4px 12px -4px rgba(11,18,32,0.4); }
+  .glass-badge { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .section-kicker {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: #6366f1;
+  }
+  .lightbox {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgba(11, 18, 32, 0.86);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    display: grid; place-items: center; padding: 1.25rem;
+  }
+  .lightbox.hidden { display: none; }
+  .drop-active { border-color: #4f46e5 !important; background: #eef2ff !important; }
+  #feedMap { height: 380px; position: relative; z-index: 0; isolation: isolate; }
+  .nav-links { display: none; align-items: center; gap: 0.25rem; margin-left: 0.75rem; font-size: 13px; font-weight: 600; }
+  @media (min-width: 640px) { .nav-links { display: flex; } }
+  .home-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; width: 100%; }
+  .home-search-wrap { position: relative; flex: 1 1 0%; min-width: 160px; }
+  @media (min-width: 640px) {
+    .home-controls { width: auto; margin-left: auto; }
+    .home-search-wrap { flex: 0 0 auto; }
+  }
+  .app-footer { border-top: 1px solid rgba(226, 232, 240, 0.85); background: rgba(255, 255, 255, 0.72); }
+  .app-footer a:hover { color: #0b1220; }
+  .geo-pill { cursor: pointer; }
+  .geo-pill:hover { background-color: #e0e7ff; }
+  .preset-chip { background: #fff; border: 1px solid #e2e8f0; }
+  .preset-chip:hover { background-color: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+  .ai-fab {
+    position: fixed; right: 1.15rem; bottom: 1.15rem; z-index: 45;
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    padding: 0.7rem 1rem; border-radius: 9999px;
+    background: linear-gradient(135deg, #0b1220 0%, #1e293b 55%, #312e81 100%);
+    color: #fff; font-size: 13px; font-weight: 700;
+    border: 1px solid rgba(255,255,255,0.16);
+    box-shadow: 0 14px 30px -10px rgba(11, 18, 32, 0.55);
+    cursor: pointer; transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .ai-fab:hover { transform: translateY(-2px); box-shadow: 0 18px 34px -10px rgba(49, 46, 129, 0.55); }
+  .ai-panel {
+    position: fixed; right: 1.15rem; bottom: 4.5rem; z-index: 45;
+    width: min(380px, calc(100vw - 2rem)); max-height: min(540px, calc(100vh - 7rem));
+    background: #ffffff; border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 1.25rem; overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 24px 52px -18px rgba(11, 18, 32, 0.42);
+  }
+  .ai-panel.hidden { display: none; }
+  .mobile-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 44;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 24px -18px rgba(15, 23, 42, 0.25);
+  }
+  .mobile-nav a {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; min-height: 44px; border-radius: 0.75rem;
+    font-size: 10.5px; font-weight: 700; color: #64748b;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .mobile-nav a.active { color: #0b1220; background: #eef2ff; }
+  @media (min-width: 640px) { .mobile-nav { display: none; } }
+  .match-card-layout { display: flex; flex-direction: column; gap: 0.85rem; }
+  .match-thumb { width: 100%; height: 150px; }
+  @media (min-width: 520px) {
+    .match-card-layout { flex-direction: row; gap: 1rem; }
+    .match-thumb { width: 92px; height: 92px; }
+  }
+  .item-meta-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
+  @media (min-width: 480px) { .item-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 639px) {
+    html, body { touch-action: manipulation; }
+    .field { font-size: 16px; }
+    .btn { min-height: 40px; }
+    main#app { padding-bottom: 6.5rem; }
+    .app-footer { padding-bottom: 4.75rem; }
+    .ai-fab { right: 0.85rem; bottom: calc(4.35rem + env(safe-area-inset-bottom)); padding: 0.6rem 0.9rem; }
+    .ai-panel {
+      left: 0.75rem; right: 0.75rem; width: auto;
+      bottom: calc(7.75rem + env(safe-area-inset-bottom));
+      max-height: calc(100vh - 12.5rem);
+    }
+    .verify-ans-wrap { margin-left: 0 !important; }
+    .brand-sub { display: none; }
+    .header-inner { padding-left: 0.75rem; padding-right: 0.75rem; gap: 0.5rem; }
+    .header-actions { gap: 0.375rem; }
+    .header-actions .btn-sm { padding: 0.42rem 0.6rem; font-size: 12px; min-height: 36px; }
+  }
+  @media (min-width: 430px) and (max-width: 639px) {
+    .brand-sub { display: block; }
+  }
+
+  .lang-select {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 0.6rem;
+    padding: 0.35rem 0.5rem;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    outline: none;
+  }
+  .lang-select:hover { background: rgba(255, 255, 255, 0.18); }
+  .lang-select option { background: #0b1220; color: #fff; }
+  /* ================= DARK MODE ================= */
+  html.dark { color-scheme: dark; }
+  html.dark body {
+    color: #e2e8f0;
+    background:
+      radial-gradient(950px 440px at 8% -4%, rgba(99, 102, 241, 0.16), transparent 60%),
+      radial-gradient(820px 400px at 94% 2%, rgba(245, 185, 66, 0.10), transparent 55%),
+      linear-gradient(180deg, #070d19 0%, #0b1324 100%);
+  }
+  html.dark header.app-header {
+    background: rgba(7, 13, 25, 0.92);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+  html.dark .card {
+    background: #111b2e;
+    border-color: rgba(148, 163, 184, 0.16);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 28px -18px rgba(0, 0, 0, 0.6);
+  }
+  html.dark .card-hover:hover {
+    border-color: rgba(129, 140, 248, 0.45);
+    box-shadow: 0 18px 34px -18px rgba(0, 0, 0, 0.7), 0 4px 14px -4px rgba(99, 102, 241, 0.22);
+  }
+  html.dark .hero-action {
+    background: rgba(17, 27, 46, 0.92);
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+  html.dark .hero-action:hover { background: #16233b; }
+  html.dark .text-ink,
+  html.dark .text-slate-800,
+  html.dark .text-slate-700 { color: #f1f5f9; }
+  html.dark .text-slate-600 { color: #cbd5e1; }
+  html.dark .text-slate-500 { color: #94a3b8; }
+  html.dark .bg-white { background-color: #111b2e; }
+  html.dark .bg-slate-50,
+  html.dark .bg-slate-50\/90,
+  html.dark .bg-slate-50\/70,
+  html.dark .bg-slate-50\/60 { background-color: #0d1627; }
+  html.dark .bg-slate-100 { background-color: #1a263e; }
+  html.dark .border-slate-100,
+  html.dark .border-slate-200 { border-color: rgba(148, 163, 184, 0.18); }
+  html.dark .field {
+    background: #0b1324;
+    border-color: #29364f;
+    color: #f1f5f9;
+  }
+  html.dark .field::placeholder { color: #64748b; }
+  html.dark .field:hover { border-color: #3b4d6e; }
+  html.dark .field:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25); }
+  html.dark .btn-primary {
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    box-shadow: 0 8px 18px -8px rgba(99, 102, 241, 0.65);
+  }
+  html.dark .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%);
+  }
+  html.dark .btn-ghost {
+    background: #162238;
+    border-color: #2a3954;
+    color: #e2e8f0;
+  }
+  html.dark .btn-ghost:hover:not(:disabled) { background: #1e2d49; }
+  html.dark .chip,
+  html.dark .preset-chip,
+  html.dark .city-chip {
+    background: #162238;
+    border-color: #2a3954;
+    color: #cbd5e1;
+  }
+  html.dark .city-chip:hover,
+  html.dark .preset-chip:hover { background: #1e2e4f; border-color: #6366f1; color: #c7d2fe; }
+  html.dark .city-chip.active {
+    background: #f5b942;
+    color: #0b1220;
+    border-color: #f5b942;
+  }
+  html.dark #filterRow button.bg-ink,
+  html.dark #viewSwitch button.bg-ink {
+    background-color: #4f46e5;
+    color: #ffffff;
+  }
+  html.dark #filterRow button:hover:not(.bg-ink),
+  html.dark #viewSwitch button:hover:not(.bg-ink) {
+    background-color: #1a263e;
+  }
+  html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.12); }
+  html.dark .border-amber-200 { border-color: rgba(245, 158, 11, 0.3); }
+  html.dark .text-amber-700,
+  html.dark .text-amber-800,
+  html.dark .text-amber-900 { color: #fcd34d; }
+  html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.12); }
+  html.dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.3); }
+  html.dark .text-emerald-700,
+  html.dark .text-emerald-800 { color: #6ee7b7; }
+  html.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.14); }
+  html.dark .border-rose-200 { border-color: rgba(244, 63, 94, 0.32); }
+  html.dark .text-rose-700 { color: #fda4af; }
+  html.dark .bg-indigo-50 { background-color: rgba(99, 102, 241, 0.16); }
+  html.dark .border-indigo-200,
+  html.dark .ring-indigo-200 { border-color: rgba(129, 140, 248, 0.35); --tw-ring-color: rgba(129, 140, 248, 0.35); }
+  html.dark .text-indigo-600,
+  html.dark .text-indigo-700 { color: #a5b4fc; }
+  html.dark .bg-sky-50 { background-color: rgba(14, 165, 233, 0.15); }
+  html.dark .app-footer {
+    background: rgba(11, 19, 36, 0.85);
+    border-color: rgba(148, 163, 184, 0.14);
+  }
+  html.dark .app-footer a:hover { color: #ffffff; }
+  html.dark .mobile-nav {
+    background: rgba(11, 19, 36, 0.94);
+    border-color: rgba(148, 163, 184, 0.16);
+  }
+  html.dark .mobile-nav a { color: #94a3b8; }
+  html.dark .mobile-nav a.active { color: #f5b942; background: rgba(245, 185, 66, 0.12); }
+  html.dark .ai-panel {
+    background: #111b2e;
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+  html.dark #drawer { background: #111b2e; }
+  html.dark .skeleton { background: #1a263e; }
+  html.dark .leaflet-popup-content-wrapper,
+  html.dark .leaflet-popup-tip { background: #111b2e; color: #f1f5f9; }
+</style>
+</head>
+<body class="font-sans text-slate-800 antialiased">
+<!-- FILE-GUARD-START -->
+<script>
+/* If someone double-clicks static/index.html instead of running the server, every API
+   call fails and the app looks broken. Say so plainly, in plain inline CSS. */
+if (location.protocol === 'file:') {
+  document.documentElement.innerHTML = [
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<title>FindFuse - start the server</title></head>',
+    '<body style="margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7fb;color:#0b1220;display:grid;place-items:center;min-height:100vh;padding:24px">',
+    '<div style="max-width:560px;background:#fff;border:1px solid #e6eaf2;border-radius:18px;padding:28px;box-shadow:0 10px 28px -18px rgba(16,24,40,.3)">',
+    '<div style="width:44px;height:44px;border-radius:12px;background:#f5b942;color:#0b1220;display:grid;place-items:center;font-weight:800;font-size:18px">!</div>',
+    '<h1 style="font-size:20px;margin:16px 0 6px">This page needs the backend running</h1>',
+    '<p style="margin:0 0 14px;color:#4a5568;font-size:14px;line-height:1.6">You opened <code>static/index.html</code> directly from disk, so the app has no API to talk to. Start it with the server:</p>',
+    '<pre style="background:#0b1220;color:#e2e8f0;padding:12px 14px;border-radius:10px;font-size:13px;overflow:auto;margin:0 0 14px">./run.sh</pre>',
+    '<p style="margin:0 0 6px;color:#4a5568;font-size:14px">then open <b>http://localhost:8000</b></p>',
+    '<p style="margin:16px 0 0;color:#718096;font-size:13px;border-top:1px solid #eef1f6;padding-top:14px">Just want to click around? Open <b>findit-preview.html</b> instead - that single file runs the whole app in your browser with no server.</p>',
+    '</div></body>'
+  ].join('');
+}
+</script>
+<!-- FILE-GUARD-END -->
+<noscript>
+  <div style="background:#7c2d12;color:#fff;padding:14px 18px;font:14px/1.5 system-ui,sans-serif">
+    <b>JavaScript is blocked here, so nothing on this page can run.</b> Save the file and open it directly in your browser (double-click it), or use the shipped app at http://localhost:8000.
+  </div>
+</noscript>
+
+<!-- ================= HEADER ================= -->
+<header class="app-header sticky top-0 z-40 text-white border-b border-white/10">
+  <div class="header-inner max-w-6xl mx-auto px-4 h-16 flex items-center gap-2.5 sm:gap-3">
+    <a href="#/home" class="flex items-center gap-2 shrink-0 min-w-0">
+      <span class="w-9 h-9 rounded-xl bg-amber1 text-ink grid place-items-center shadow-lg shadow-amber1/20 shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+      </span>
+      <span class="leading-none min-w-0">
+        <span class="block font-extrabold tracking-tight text-[15px] truncate">FindFuse</span>
+        <span data-i18n="brand_sub" class="brand-sub block text-[11px] text-slate-400 mt-1 truncate">AI lost &amp; found · India</span>
+      </span>
+    </a>
+    <nav class="nav-links">
+      <a data-nav="home" data-i18n="nav_home" href="#/home" class="px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition">Home</a>
+      <a data-nav="my-lost" data-i18n="nav_my_lost" href="#/my-lost" class="px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition">My Lost</a>
+    </nav>
+    <div class="header-actions ml-auto flex items-center gap-2 shrink-0">
+      <select id="langSelect" class="lang-select" aria-label="Select language" title="Language / भाषा / ಭಾಷೆ">
+        <option value="en">EN · English</option>
+        <option value="hi">HI · हिन्दी</option>
+        <option value="kn">KN · ಕನ್ನಡ</option>
+      </select>
+      <button id="themeBtn" type="button" class="btn btn-dark-ghost btn-sm" aria-label="Toggle dark mode" title="Switch light / dark mode">
+        <span id="themeIcon">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        </span>
+      </button>
+      <button id="demoBtn" class="btn btn-amber btn-sm">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+        <span data-i18n="run_demo" class="hidden sm:inline">Run demo</span><span data-i18n="demo_short" class="sm:hidden">Demo</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="app" class="max-w-6xl mx-auto px-4 py-6 sm:py-8 pb-24"></main>
+
+<footer class="app-footer">
+  <div class="max-w-6xl mx-auto px-4 py-5 flex flex-wrap items-center gap-3 text-[12px] text-slate-500">
+    <span class="font-bold text-slate-700">FindFuse</span>
+    <span data-i18n="footer_sub">· All-India AI Lost &amp; Found</span>
+    <div class="ml-auto flex items-center gap-4 font-semibold">
+      <a data-i18n="footer_browse" href="#/home" class="transition">Browse</a>
+      <a data-i18n="nav_my_lost" href="#/my-lost" class="transition">My Lost</a>
+      <a data-i18n="footer_lost" href="#/report/lost" class="transition">Report lost</a>
+      <a data-i18n="footer_found" href="#/report/found" class="transition">Report found</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ================= ACTIVITY DRAWER ================= -->
+<aside id="drawer" class="fixed inset-y-0 right-0 w-full sm:w-[430px] bg-white shadow-2xl z-50 translate-x-full transition-transform duration-300 flex flex-col">
+  <div class="px-5 py-4 border-b border-slate-100 flex items-center gap-3">
+    <span class="w-9 h-9 rounded-xl bg-ink text-amber1 grid place-items-center">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg>
+    </span>
+    <div>
+      <div class="font-bold text-[15px] leading-none">Agent activity</div>
+      <div class="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot"></span>live log of every step</div>
+    </div>
+    <button id="drawerClose" class="ml-auto w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 grid place-items-center">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div id="drawerBody" class="flex-1 overflow-y-auto scroll-thin p-4"></div>
+  <div class="p-3 border-t border-slate-100 bg-slate-50">
+    <a href="#/timeline" id="fullLogLink" class="btn btn-ghost btn-sm w-full">Open full timeline</a>
+  </div>
+</aside>
+<div id="overlay" class="fixed inset-0 bg-ink/40 backdrop-blur-[2px] z-40 hidden"></div>
+
+<div id="toast" class="fixed toast-pos z-[60] hidden">
+  <div id="toastInner" class="flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-sm font-medium bg-ink text-white"></div>
+</div>
+
+<!-- ================= PHOTO LIGHTBOX ================= -->
+<div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Photo preview">
+  <div class="relative max-w-3xl w-full flex flex-col items-center">
+    <button id="lightboxClose" type="button" class="ml-auto mb-2 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Close ✕</button>
+    <img id="lightboxImg" src="" alt="" class="max-h-[80vh] w-auto rounded-2xl shadow-2xl bg-white" />
+    <div id="lightboxCap" class="text-white/90 text-xs font-semibold mt-3 text-center"></div>
+  </div>
+</div>
+
+<!-- ================= MOBILE BOTTOM NAV ================= -->
+<nav id="mobileNav" class="mobile-nav" aria-label="Mobile navigation">
+  <a data-mnav="home" href="#/home">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+    <span data-i18n="nav_home">Home</span>
+  </a>
+  <a data-mnav="lost" href="#/report/lost">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+    <span data-i18n="type_lost">Lost</span>
+  </a>
+  <a data-mnav="found" href="#/report/found">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.5 8 7l4 3 4-3 4.5 4.5"/><path d="M3.5 11.5v5L8 20l4-3 4 3 4.5-3.5v-5"/></svg>
+    <span data-i18n="type_found">Found</span>
+  </a>
+  <a data-mnav="my-lost" href="#/my-lost">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12.5H7L6 8Z"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8"/></svg>
+    <span data-i18n="nav_my_lost">My Lost</span>
+  </a>
+</nav>
+
+<!-- ================= SMART AI ASSISTANT ================= -->
+<button id="aiFab" class="ai-fab" aria-label="Open FindFuse AI Assistant">
+  <span class="w-6 h-6 rounded-full bg-amber1 text-ink grid place-items-center">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6.4 6.4l2.4 2.4M15.2 15.2l2.4 2.4M17.6 6.4l-2.4 2.4M8.8 15.2l-2.4 2.4"/></svg>
+  </span>
+  <span data-i18n="ask_ai">Ask AI</span>
+</button>
+<section id="aiPanel" class="ai-panel hidden" aria-label="FindFuse AI Assistant">
+  <div class="bg-ink text-white px-4 py-3.5 flex items-center gap-2.5">
+    <span class="w-8 h-8 rounded-xl bg-amber1 text-ink grid place-items-center shrink-0">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3.2"/><path d="M12 4.2V8M9 13.2h.01M15 13.2h.01M9.5 16.4h5"/></svg>
+    </span>
+    <div class="min-w-0">
+      <div data-i18n="ai_title" class="font-bold text-[13.5px] leading-none">FindFuse AI Assistant</div>
+      <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+        <span data-i18n="ai_sub">Searches items across India &amp; guides you</span>
+      </div>
+    </div>
+    <button id="aiClose" class="ml-auto w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 grid place-items-center" aria-label="Close assistant">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div id="aiMsgs" class="flex-1 overflow-y-auto scroll-thin p-3.5 space-y-2.5 bg-slate-50/70"></div>
+  <div class="p-3 border-t border-slate-100 bg-white">
+    <div class="flex flex-wrap gap-1.5 mb-2">
+      <button type="button" data-i18n="ai_chip_phone" class="ai-prompt chip hover:bg-indigo-50 hover:text-indigo-700" data-q="Anyone found a phone in Delhi?">Phone in Delhi?</button>
+      <button type="button" data-i18n="ai_chip_stats" class="ai-prompt chip hover:bg-indigo-50 hover:text-indigo-700" data-q="Show active stats">Live stats</button>
+      <button type="button" data-i18n="ai_chip_how" class="ai-prompt chip hover:bg-indigo-50 hover:text-indigo-700" data-q="How does verification work?">How it works</button>
+    </div>
+    <div class="flex items-end gap-2">
+      <textarea id="aiInput" rows="1" placeholder="Ask FindFuse AI…" class="field text-[13px] py-2 flex-1" style="min-height:40px"></textarea>
+      <button id="aiSend" data-i18n="send" class="btn btn-primary btn-sm shrink-0" style="height:40px">Send</button>
+    </div>
+  </div>
+</section>
+
+<script>
+/* =========================================================================
+   FindFuse - front end (vanilla JS + Tailwind, no build step)
+   ========================================================================= */
+const API = '';
+const state = { config: null, drawerOpen: false, homeFilter: 'all', homeCity: 'all', homeCat: 'all', homeSort: 'newest', homeView: 'grid', homeQuery: '', timelineAgent: 'all' };
+
+/* ---------- tiny helpers ---------- */
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ago = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso), s = (Date.now() - d.getTime()) / 1000;
+  if (isNaN(d)) return '';
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s/60) + ' min ago';
+  if (s < 86400) return Math.floor(s/3600) + ' h ago';
+  return Math.floor(s/86400) + ' d ago';
+};
+const dt = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+};
+const localInput = (d) => {
+  const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const initials = (name) => String(name || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+
+/* ---------- registered lost items (browser storage + email) ---------- */
+const MY_LOST_KEY = 'findfuse_my_lost_ids';
+const MY_EMAIL_KEY = 'findfuse_my_email';
+function getMyLostIds() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(MY_LOST_KEY) || '[]');
+    return Array.isArray(arr) ? arr.map(Number).filter(n => Number.isFinite(n)) : [];
+  } catch (e) { return []; }
+}
+function addMyLostId(id) {
+  const n = Number(id);
+  if (!Number.isFinite(n)) return;
+  const next = [n, ...getMyLostIds().filter(x => x !== n)].slice(0, 100);
+  try { localStorage.setItem(MY_LOST_KEY, JSON.stringify(next)); } catch (e) {}
+}
+function removeMyLostId(id) {
+  const n = Number(id);
+  const next = getMyLostIds().filter(x => x !== n);
+  try { localStorage.setItem(MY_LOST_KEY, JSON.stringify(next)); } catch (e) {}
+}
+function getMyEmail() {
+  try { return localStorage.getItem(MY_EMAIL_KEY) || ''; } catch (e) { return ''; }
+}
+function setMyEmail(email) {
+  try {
+    const e = String(email || '').trim();
+    if (e) localStorage.setItem(MY_EMAIL_KEY, e);
+    else localStorage.removeItem(MY_EMAIL_KEY);
+  } catch (err) {}
+}
+
+const THEME_KEY = 'findfuse_theme';
+const SUN_SVG = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON_SVG = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
+
+function applyTheme(theme) {
+  const isDark = theme === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
+  try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (e) {}
+  const ic = $('#themeIcon');
+  if (ic) ic.innerHTML = isDark ? SUN_SVG : MOON_SVG;
+  const btn = $('#themeBtn');
+  if (btn) {
+    btn.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+    btn.setAttribute('aria-pressed', String(isDark));
+  }
+}
+
+function toggleTheme() {
+  const isDark = document.documentElement.classList.contains('dark');
+  applyTheme(isDark ? 'light' : 'dark');
+}
+
+/* ---------- i18n: English, Hindi, Kannada ---------- */
+const LANG_KEY = 'findfuse_lang';
+const I18N = {
+  en: {
+    brand_sub: 'AI lost & found · India',
+    nav_home: 'Home', nav_my_lost: 'My Lost', nav_timeline: 'Timeline',
+    run_demo: 'Run demo', demo_short: 'Demo',
+    footer_sub: '· All-India AI Lost & Found',
+    footer_browse: 'Browse', footer_lost: 'Report lost', footer_found: 'Report found',
+    ask_ai: 'Ask AI', ai_title: 'FindFuse AI Assistant',
+    ai_sub: 'Searches items across India & guides you',
+    ai_placeholder: 'Ask FindFuse AI…', send: 'Send',
+    ai_chip_phone: 'Phone in Delhi?', ai_chip_stats: 'Live stats', ai_chip_how: 'How it works',
+    ai_welcome: 'Hi! I am FindFuse AI. Ask me to search items across India (like "blue iPhone Delhi", "Marine Drive bottle", or "Indiranagar backpack"), check live stats, or guide your next step.',
+    hero_badge: '5 AI agents · All-India network',
+    hero_title: "Lost it? We'll bring it home.",
+    hero_desc: 'Post what you lost or found anywhere in India. Five specialised agents read the photo, pin the spot, match across your city, verify ownership privately, and arrange a safe handover.',
+    lost_cta: 'I lost something', lost_sub: 'Pin the spot & let agents search',
+    found_cta: 'I found something', found_sub: 'Verify the owner & hand over safely',
+    pipeline: 'Autonomous Pipeline', swipe: 'Swipe →', agent_label: 'Agent',
+    ag_intake_title: 'Intake Agent', ag_intake_desc: 'Reads photo & text to extract colour, brand, and marks.',
+    ag_location_title: 'Location Agent', ag_location_desc: 'Resolves Indian street & landmark clues into exact map pins.',
+    ag_matching_title: 'Matching Agent', ag_matching_desc: 'Scores open opposite-type items by visual, text, time & distance.',
+    ag_verify_title: 'Verification Agent', ag_verify_desc: 'Tests hidden owner details via quiz or guided chat.',
+    ag_recovery_title: 'Recovery Agent', ag_recovery_desc: 'Sends alerts and arranges a safe public handover.',
+    feed_title: 'Live India Feed', search_ph: 'Search items, cities…',
+    f_all: 'All', f_lost: 'Lost', f_found: 'Found', f_my_lost: 'My Lost',
+    v_grid: 'Grid', v_map: 'Map', all_india: 'All India',
+    cat_all: 'All types', cat_bag: 'Bags', cat_phone: 'Phones', cat_wallet: 'Wallets',
+    cat_keys: 'Keys', cat_bottle: 'Bottles', cat_electronics: 'Electronics', cat_other: 'Other',
+    sort_newest: 'Newest first', sort_matched: 'Most matched',
+    type_lost: 'LOST', type_found: 'FOUND',
+    st_open: 'OPEN', st_matched: 'MATCHED', st_verifying: 'VERIFYING', st_verified: 'VERIFIED', st_returned: 'RETURNED', st_rejected: 'REJECTED', st_uncertain: 'UNCERTAIN',
+    back: 'Back', all_items: 'All items',
+    rep_lost_title: 'Report a lost item', rep_found_title: 'Report a found item',
+    rep_sub: 'The Intake Agent reads your photo and text, then the Matching Agent starts searching.',
+    photo_drop: 'Click or drag & drop a photo', photo_remove: 'Remove photo',
+    title_lbl: 'Title *', desc_lbl: 'Description', cat_lbl: 'Category', color_lbl: 'Colour', brand_lbl: 'Brand',
+    when_lost: 'When you lost it *', when_found: 'When you found it *', loc_lbl: 'Location text *',
+    exact_loc: 'Exact location on the map', use_loc: 'Use my location', ai_pin: 'AI Pin', quick_pins: 'Quick pins:',
+    name_lbl: 'Your name *', email_lbl: 'Your email *',
+    secret_lost: 'A detail only the true owner would know *', secret_found: 'Private details only the owner would know',
+    submit_lost: 'Post lost item & start the agents', submit_found: 'Post found item & start the agents',
+    mylost_title: 'My Registered Lost Items',
+    mylost_sub: 'Track lost items you registered on this device or look them up by email.',
+    mylost_btn: 'Register lost item', find_email: 'Find by email', clear: 'Clear',
+    email_ph: 'Filter by your email (e.g. you@example.com)…',
+    hide_list: 'Hide from list', view_matches: 'View details & matches',
+    copy_link: 'Copy link', tap_zoom: 'Tap to zoom',
+    ranked_matches: 'Ranked matches', rematch: 'Re-run matching',
+    chat_btn: 'Chat', verify_btn: 'Verify ownership',
+    timeline_title: 'Agent activity timeline', timeline_sub: 'Every agent step, newest first', all_agents: 'All agents', live: 'live',
+    recovery_spot: 'Pickup spot', recovery_time: 'Pickup time', copy_plan: 'Copy pickup plan to share', mark_returned: 'Mark as returned',
+    submit_answers: 'Submit answers', autofill_demo: 'Autofill demo answers', arrange_pickup: 'Arrange pickup'
+  },
+  hi: {
+    brand_sub: 'AI खोया-पाया · भारत',
+    nav_home: 'होम', nav_my_lost: 'मेरे खोए सामान', nav_timeline: 'टाइमलाइन',
+    run_demo: 'डेमो चलाएं', demo_short: 'डेमो',
+    footer_sub: '· अखिल भारतीय AI खोया-पाया',
+    footer_browse: 'देखें', footer_lost: 'खोया रिपोर्ट', footer_found: 'पाया रिपोर्ट',
+    ask_ai: 'AI पूछें', ai_title: 'FindFuse AI सहायक',
+    ai_sub: 'पूरे भारत में सामान खोजें और मदद पाएं',
+    ai_placeholder: 'FindFuse AI से पूछें…', send: 'भेजें',
+    ai_chip_phone: 'दिल्ली में फोन?', ai_chip_stats: 'लाइव आँकड़े', ai_chip_how: 'कैसे काम करता है',
+    ai_welcome: 'नमस्ते! मैं FindFuse AI हूँ। मुझसे भारत भर में सामान खोजने (जैसे "blue iPhone Delhi", "Marine Drive bottle", या "Indiranagar backpack"), लाइव आँकड़े देखने या अगला कदम जानने के लिए पूछें।',
+    hero_badge: '5 AI एजेंट · अखिल भारतीय नेटवर्क',
+    hero_title: 'खो गया? हम उसे वापस लाएंगे।',
+    hero_desc: 'भारत में कहीं भी खोया या मिला सामान पोस्ट करें। पाँच AI एजेंट फोटो पढ़ते हैं, जगह पिन करते हैं, शहर में मिलान करते हैं, पहचान सत्यापित करते हैं और सुरक्षित वापसी तय करते हैं।',
+    lost_cta: 'मेरा सामान खो गया', lost_sub: 'जगह पिन करें और एजेंट से खोजवाएं',
+    found_cta: 'मुझे सामान मिला है', found_sub: 'असली मालिक की पहचान कर सुरक्षित लौटाएं',
+    pipeline: 'स्वचालित पाइपलाइन', swipe: 'स्वाइप करें →', agent_label: 'एजेंट',
+    ag_intake_title: 'इनटेक एजेंट', ag_intake_desc: 'फोटो और विवरण पढ़कर रंग, ब्रांड और निशान निकालता है।',
+    ag_location_title: 'लोकेशन एजेंट', ag_location_desc: 'भारतीय पते व लैंडमार्क से सटीक मैप पिन बनाता है।',
+    ag_matching_title: 'मैचिंग एजेंट', ag_matching_desc: 'फ़ोटो, विवरण, समय और दूरी के आधार पर मैच ढूंढता है।',
+    ag_verify_title: 'सत्यापन एजेंट', ag_verify_desc: 'गुप्त सवालों या चैट से असली मालिक की पुष्टि करता है।',
+    ag_recovery_title: 'रिकवरी एजेंट', ag_recovery_desc: 'सूचना भेजता है और सुरक्षित सार्वजनिक हैंडओवर तय करता है।',
+    feed_title: 'लाइव इंडिया फ़ीड', search_ph: 'सामान, शहर खोजें…',
+    f_all: 'सभी', f_lost: 'खोया', f_found: 'मिला', f_my_lost: 'मेरे खोए',
+    v_grid: 'ग्रिड', v_map: 'मैप', all_india: 'पूरा भारत',
+    cat_all: 'सभी प्रकार', cat_bag: 'बैग', cat_phone: 'फ़ोन', cat_wallet: 'वॉलेट',
+    cat_keys: 'चाबियाँ', cat_bottle: 'बोतल', cat_electronics: 'इलेक्ट्रॉनिक्स', cat_other: 'अन्य',
+    sort_newest: 'नवीनतम पहले', sort_matched: 'अधिक मैच वाले',
+    type_lost: 'खोया', type_found: 'मिला',
+    st_open: 'खुला', st_matched: 'मैच हुआ', st_verifying: 'सत्यापन जारी', st_verified: 'सत्यापित', st_returned: 'लौटाया गया', st_rejected: 'अस्वीकृत', st_uncertain: 'अनिश्चित',
+    back: 'वापस', all_items: 'सभी सामान',
+    rep_lost_title: 'खोया हुआ सामान दर्ज करें', rep_found_title: 'मिला हुआ सामान दर्ज करें',
+    rep_sub: 'इनटेक एजेंट फोटो और विवरण पढ़ता है, फिर मैचिंग एजेंट खोज शुरू करता है।',
+    photo_drop: 'फ़ोटो चुनें या यहाँ खींचकर छोड़ें', photo_remove: 'फ़ोटो हटाएं',
+    title_lbl: 'शीर्षक *', desc_lbl: 'विवरण', cat_lbl: 'श्रेणी', color_lbl: 'रंग', brand_lbl: 'ब्रांड',
+    when_lost: 'कब खोया *', when_found: 'कब मिला *', loc_lbl: 'स्थान का नाम *',
+    exact_loc: 'मैप पर सटीक स्थान', use_loc: 'मेरा स्थान उपयोग करें', ai_pin: 'AI पिन', quick_pins: 'त्वरित पिन:',
+    name_lbl: 'आपका नाम *', email_lbl: 'आपका ईमेल *',
+    secret_lost: 'ऐसी गुप्त पहचान जो केवल मालिक जानता हो *', secret_found: 'गुप्त विवरण जो केवल मालिक बता सके',
+    submit_lost: 'खोया सामान पोस्ट करें और एजेंट शुरू करें', submit_found: 'मिला सामान पोस्ट करें और एजेंट शुरू करें',
+    mylost_title: 'मेरे दर्ज किए गए खोए सामान',
+    mylost_sub: 'इस डिवाइस पर दर्ज किए गए खोए सामान देखें या ईमेल से खोजें।',
+    mylost_btn: 'खोया सामान दर्ज करें', find_email: 'ईमेल से खोजें', clear: 'साफ़ करें',
+    email_ph: 'अपना ईमेल डालें (जैसे you@example.com)…',
+    hide_list: 'सूची से हटाएं', view_matches: 'विवरण और मैच देखें',
+    copy_link: 'लिंक कॉपी करें', tap_zoom: 'ज़ूम करने के लिए टैप करें',
+    ranked_matches: 'शीर्ष मिलान', rematch: 'फिर से मैच करें',
+    chat_btn: 'चैट', verify_btn: 'मालिकाना हक़ सत्यापित करें',
+    timeline_title: 'एजेंट गतिविधि टाइमलाइन', timeline_sub: 'हर एजेंट का चरण, नवीनतम पहले', all_agents: 'सभी एजेंट', live: 'लाइव',
+    recovery_spot: 'मिलने का स्थान', recovery_time: 'मिलने का समय', copy_plan: 'पिकअप प्लान कॉपी करें', mark_returned: 'लौटाया गया चिह्नित करें',
+    submit_answers: 'उत्तर सबमिट करें', autofill_demo: 'डेमो उत्तर भरें', arrange_pickup: 'पिकअप तय करें'
+  },
+  kn: {
+    brand_sub: 'AI ಕಳೆದ-ಸಿಕ್ಕ ವಸ್ತುಗಳು · ಭಾರತ',
+    nav_home: 'ಮುಖಪುಟ', nav_my_lost: 'ನನ್ನ ವಸ್ತುಗಳು', nav_timeline: 'ಟೈಮ್‌ಲೈನ್',
+    run_demo: 'ಡೆಮೊ', demo_short: 'ಡೆಮೊ',
+    footer_sub: '· ಅಖಿಲ ಭಾರತ AI ಕಳೆದ-ಸಿಕ್ಕ ವೇದಿಕೆ',
+    footer_browse: 'ನೋಡಿ', footer_lost: 'ಕಳೆದ ವರದಿ', footer_found: 'ಸಿಕ್ಕ ವರದಿ',
+    ask_ai: 'AI ಕೇಳಿ', ai_title: 'FindFuse AI ಸಹಾಯಕ',
+    ai_sub: 'ಭಾರತದಾದ್ಯಂತ ವಸ್ತುಗಳನ್ನು ಹುಡುಕಿ ಮತ್ತು ಮಾರ್ಗದರ್ಶನ ಪಡೆಯಿರಿ',
+    ai_placeholder: 'FindFuse AI ಗೆ ಕೇಳಿ…', send: 'ಕಳುಹಿಸಿ',
+    ai_chip_phone: 'ದೆಹಲಿಯಲ್ಲಿ ಫೋನ್?', ai_chip_stats: 'ಲೈವ್ ಅಂಕಿಅಂಶ', ai_chip_how: 'ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ',
+    ai_welcome: 'ನಮಸ್ಕಾರ! ನಾನು FindFuse AI. ಭಾರತದಾದ್ಯಂತ ಕಳೆದ/ಸಿಕ್ಕ ವಸ್ತುಗಳನ್ನು ಹುಡುಕಲು ("blue iPhone Delhi", "Marine Drive bottle", ಅಥವಾ "Indiranagar backpack"), ಲೈವ್ ಅಂಕಿಅಂಶ ನೋಡಲು ಅಥವಾ ಮುಂದಿನ ಹಂತ ತಿಳಿಯಲು ಕೇಳಿ.',
+    hero_badge: '5 AI ಏಜೆಂಟ್‌ಗಳು · ಅಖಿಲ ಭಾರತ ಜಾಲ',
+    hero_title: 'ಕಳೆದುಹೋಯಿತೇ? ನಾವು ಮರಳಿ ತರುತ್ತೇವೆ.',
+    hero_desc: 'ಭಾರತದಲ್ಲಿ ಎಲ್ಲಿಯಾದರೂ ಕಳೆದುಹೋದ ಅಥವಾ ಸಿಕ್ಕ ವಸ್ತುವನ್ನು ಪೋಸ್ಟ್ ಮಾಡಿ. ಐದು AI ಏಜೆಂಟ್‌ಗಳು ಫೋಟೋ ಓದಿ, ಸ್ಥಳವನ್ನು ಗುರುತಿಸಿ, ಹೊಂದಾಣಿಕೆ ಹುಡುಕಿ, ಮಾಲೀಕತ್ವವನ್ನು ಖಚಿತಪಡಿಸಿ ಸುರಕ್ಷಿತವಾಗಿ ತಲುಪಿಸುತ್ತವೆ.',
+    lost_cta: 'ನನ್ನ ವಸ್ತು ಕಳೆದಿದೆ', lost_sub: 'ಸ್ಥಳವನ್ನು ಪಿನ್ ಮಾಡಿ ಏಜೆಂಟ್ ಹುಡುಕಲಿ',
+    found_cta: 'ನನಗೆ ವಸ್ತು ಸಿಕ್ಕಿದೆ', found_sub: 'ನಿಜವಾದ ಮಾಲೀಕರನ್ನು ದೃಢೀಕರಿಸಿ ನೀಡಿ',
+    pipeline: 'ಸ್ವಯಂಚಾಲಿತ ಪ್ರಕ್ರಿಯೆ', swipe: 'ಸ್ವೈಪ್ ಮಾಡಿ →', agent_label: 'ಏಜೆಂಟ್',
+    ag_intake_title: 'ಇನ್‌ಟೇಕ್ ಏಜೆಂಟ್', ag_intake_desc: 'ಫೋಟೋ ಮತ್ತು ವಿವರ ಓದಿ ಬಣ್ಣ, ಬ್ರ್ಯಾಂಡ್ ಮತ್ತು ಗುರುತುಗಳನ್ನು ಪಡೆಯುತ್ತದೆ.',
+    ag_location_title: 'ಸ್ಥಳ ಏಜೆಂಟ್', ag_location_desc: 'ಭಾರತೀಯ ವಿಳಾಸ ಮತ್ತು ಸ್ಥಳದ ಸುಳಿವುಗಳಿಂದ ನಿಖರ ನಕ್ಷೆ ಪಿನ್ ನೀಡುತ್ತದೆ.',
+    ag_matching_title: 'ಮ್ಯಾಚಿಂಗ್ ಏಜೆಂಟ್', ag_matching_desc: 'ಫೋಟೋ, ವಿವರ, ಸಮಯ ಮತ್ತು ದೂರದ ಆಧಾರದ ಮೇಲೆ ಹೊಂದಾಣಿಕೆ ಸ್ಕೋರ್ ಮಾಡುತ್ತದೆ.',
+    ag_verify_title: 'ದೃಢೀಕರಣ ಏಜೆಂಟ್', ag_verify_desc: 'ಖಾಸಗಿ ಪ್ರಶ್ನೆಗಳು ಅಥವಾ ಚಾಟ್ ಮೂಲಕ ನಿಜವಾದ ಮಾಲೀಕರನ್ನು ಪರೀಕ್ಷಿಸುತ್ತದೆ.',
+    ag_recovery_title: 'ರಿಕವರಿ ಏಜೆಂಟ್', ag_recovery_desc: 'ಸಂದೇಶ ಕಳುಹಿಸಿ ಸುರಕ್ಷಿತ ಸಾರ್ವಜನಿಕ ಹಸ್ತಾಂತರವನ್ನು ಏರ್ಪಡಿಸುತ್ತದೆ.',
+    feed_title: 'ಭಾರತದ ಲೈವ್ ಫೀಡ್', search_ph: 'ವಸ್ತುಗಳು, ನಗರ ಹುಡುಕಿ…',
+    f_all: 'ಎಲ್ಲಾ', f_lost: 'ಕಳೆದಿವೆ', f_found: 'ಸಿಕ್ಕಿವೆ', f_my_lost: 'ನನ್ನವು',
+    v_grid: 'ಗ್ರಿಡ್', v_map: 'ನಕ್ಷೆ', all_india: 'ಸಂಪೂರ್ಣ ಭಾರತ',
+    cat_all: 'ಎಲ್ಲಾ ವಿಧಗಳು', cat_bag: 'ಬ್ಯಾಗ್', cat_phone: 'ಫೋನ್', cat_wallet: 'ವಾಲೆಟ್',
+    cat_keys: 'ಕೀಲಿಗಳು', cat_bottle: 'ಬಾಟಲಿ', cat_electronics: 'ಎಲೆಕ್ಟ್ರಾನಿಕ್ಸ್', cat_other: 'ಇತರೆ',
+    sort_newest: 'ಹೊಸದು ಮೊದಲು', sort_matched: 'ಹೆಚ್ಚು ಹೊಂದಾಣಿಕೆ',
+    type_lost: 'ಕಳೆದಿದೆ', type_found: 'ಸಿಕ್ಕಿದೆ',
+    st_open: 'ತೆರೆದಿದೆ', st_matched: 'ಹೊಂದಾಣಿಕೆ', st_verifying: 'ಪರಿಶೀಲನೆ', st_verified: 'ದೃಢೀಕರಿಸಲಾಗಿದೆ', st_returned: 'ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ', st_rejected: 'ತಿರಸ್ಕೃತ', st_uncertain: 'ಅನಿಶ್ಚಿತ',
+    back: 'ಹಿಂದೆ', all_items: 'ಎಲ್ಲಾ ವಸ್ತುಗಳು',
+    rep_lost_title: 'ಕಳೆದ ವಸ್ತುವನ್ನು ವರದಿ ಮಾಡಿ', rep_found_title: 'ಸಿಕ್ಕ ವಸ್ತುವನ್ನು ವರದಿ ಮಾಡಿ',
+    rep_sub: 'ಇನ್‌ಟೇಕ್ ಏಜೆಂಟ್ ನಿಮ್ಮ ಫೋಟೋ ಮತ್ತು ವಿವರ ಓದಿದ ನಂತರ ಮ್ಯಾಚಿಂಗ್ ಏಜೆಂಟ್ ಹುಡುಕಾಟ ಪ್ರಾರಂಭಿಸುತ್ತದೆ.',
+    photo_drop: 'ಫೋಟೋ ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ಇಲ್ಲಿ ಎಳೆಯಿರಿ', photo_remove: 'ಫೋಟೋ ತೆಗೆಯಿರಿ',
+    title_lbl: 'ಶೀರ್ಷಿಕೆ *', desc_lbl: 'ವಿವರಣೆ', cat_lbl: 'ವರ್ಗ', color_lbl: 'ಬಣ್ಣ', brand_lbl: 'ಬ್ರ್ಯಾಂಡ್',
+    when_lost: 'ಕಳೆದ ಸಮಯ *', when_found: 'ಸಿಕ್ಕ ಸಮಯ *', loc_lbl: 'ಸ್ಥಳದ ಹೆಸರು *',
+    exact_loc: 'ನಕ್ಷೆಯಲ್ಲಿ ನಿಖರ ಸ್ಥಳ', use_loc: 'ನನ್ನ ಸ್ಥಳ ಬಳಸಿ', ai_pin: 'AI ಪಿನ್', quick_pins: 'ತ್ವರಿತ ಪಿನ್‌ಗಳು:',
+    name_lbl: 'ನಿಮ್ಮ ಹೆಸರು *', email_lbl: 'ನಿಮ್ಮ ಇಮೇಲ್ *',
+    secret_lost: 'ನಿಜವಾದ ಮಾಲೀಕರಿಗೆ ಮಾತ್ರ ತಿಳಿದಿರುವ ಗುಪ್ತ ವಿವರ *', secret_found: 'ಮಾಲೀಕರಿಗೆ ಮಾತ್ರ ತಿಳಿದಿರುವ ಖಾಸಗಿ ವಿವರ',
+    submit_lost: 'ಕಳೆದ ವಸ್ತು ಪೋಸ್ಟ್ ಮಾಡಿ ಮತ್ತು ಏಜೆಂಟ್ ಪ್ರಾರಂಭಿಸಿ', submit_found: 'ಸಿಕ್ಕ ವಸ್ತು ಪೋಸ್ಟ್ ಮಾಡಿ ಮತ್ತು ಏಜೆಂಟ್ ಪ್ರಾರಂಭಿಸಿ',
+    mylost_title: 'ನಾನು ನೋಂದಾಯಿಸಿದ ಕಳೆದ ವಸ್ತುಗಳು',
+    mylost_sub: 'ಈ ಸಾಧನದಲ್ಲಿ ನೋಂದಾಯಿಸಿದ ಕಳೆದ ವಸ್ತುಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಿ ಅಥವಾ ಇಮೇಲ್ ಮೂಲಕ ಹುಡುಕಿ.',
+    mylost_btn: 'ಕಳೆದ ವಸ್ತು ನೋಂದಾಯಿಸಿ', find_email: 'ಇಮೇಲ್ ಮೂಲಕ ಹುಡುಕಿ', clear: 'ತೆರವುಗೊಳಿಸಿ',
+    email_ph: 'ನಿಮ್ಮ ಇಮೇಲ್ ನಮೂದಿಸಿ (you@example.com)…',
+    hide_list: 'ಪಟ್ಟಿಯಿಂದ ತೆಗೆಯಿರಿ', view_matches: 'ವಿವರ ಮತ್ತು ಹೊಂದಾಣಿಕೆ ನೋಡಿ',
+    copy_link: 'ಲಿಂಕ್ ನಕಲಿಸಿ', tap_zoom: 'ಜೂಮ್ ಮಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ',
+    ranked_matches: 'ಶ್ರೇಯಾಂಕಿತ ಹೊಂದಾಣಿಕೆಗಳು', rematch: 'ಮತ್ತೆ ಹೊಂದಿಸಿ',
+    chat_btn: 'ಚಾಟ್', verify_btn: 'ಮಾಲೀಕತ್ವ ದೃಢೀಕರಿಸಿ',
+    timeline_title: 'ಏಜೆಂಟ್ ಚಟುವಟಿಕೆ ಟೈಮ್‌ಲೈನ್', timeline_sub: 'ಪ್ರತಿ ಏಜೆಂಟ್ ಹಂತ, ಹೊಸದು ಮೊದಲು', all_agents: 'ಎಲ್ಲಾ ಏಜೆಂಟ್‌ಗಳು', live: 'ಲೈವ್',
+    recovery_spot: 'ಪಡೆಯುವ ಸ್ಥಳ', recovery_time: 'ಪಡೆಯುವ ಸಮಯ', copy_plan: 'ಪಿಕಪ್ ಯೋಜನೆ ನಕಲಿಸಿ', mark_returned: 'ಹಿಂತಿರುಗಿಸಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ',
+    submit_answers: 'ಉತ್ತರ ಸಲ್ಲಿಸಿ', autofill_demo: 'ಡೆಮೊ ಉತ್ತರ ತುಂಬಿ', arrange_pickup: 'ಪಿಕಪ್ ಏರ್ಪಡಿಸಿ'
+  }
+};
+
+function getLang() {
+  try {
+    const l = localStorage.getItem(LANG_KEY);
+    if (l === 'hi' || l === 'kn' || l === 'en') return l;
+  } catch (e) {}
+  return 'en';
+}
+function t(key) {
+  const lang = getLang();
+  return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+}
+function applyStaticI18n() {
+  const lang = getLang();
+  document.documentElement.lang = lang;
+  $$('[data-i18n]').forEach((el) => {
+    const k = el.getAttribute('data-i18n');
+    if (k) el.textContent = t(k);
+  });
+  const aiInp = $('#aiInput');
+  if (aiInp) aiInp.placeholder = t('ai_placeholder');
+  const sel = $('#langSelect');
+  if (sel) sel.value = lang;
+  if (aiState && aiState.messages && aiState.messages.length === 1 && aiState.messages[0].role === 'assistant') {
+    aiState.messages[0].text = t('ai_welcome');
+    if (aiState.open) renderAssistant();
+  }
+}
+function setLang(lang) {
+  const next = (lang === 'hi' || lang === 'kn') ? lang : 'en';
+  try { localStorage.setItem(LANG_KEY, next); } catch (e) {}
+  applyStaticI18n();
+  route();
+}
+
+function copyText(text, okMsg = 'Copied to clipboard') {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => toast(okMsg, 'ok')).catch(() => toast('Could not copy automatically', 'error'));
+  } else {
+    toast('Clipboard unavailable in this browser', 'error');
+  }
+}
+
+function openLightbox(src, caption = '') {
+  const lb = $('#lightbox'), img = $('#lightboxImg'), cap = $('#lightboxCap');
+  if (!lb || !img || !src) return;
+  img.src = src;
+  if (cap) cap.textContent = caption;
+  lb.classList.remove('hidden');
+}
+
+function closeLightbox() {
+  const lb = $('#lightbox');
+  if (lb) lb.classList.add('hidden');
+}
+const ICON = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+  bag: '<path d="M6 8h12l-1 12.5H7L6 8Z"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M11 18.4h2"/>',
+  key: '<circle cx="8.5" cy="8.5" r="4"/><path d="m11.5 11.5 7 7M15.5 15.5 18 13M18.5 18.5 21 16"/>',
+  bottle: '<path d="M10 3h4v3.2l1 2V19a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2V8.2l1-2V3Z"/><path d="M10 12h4"/>',
+  wallet: '<rect x="3" y="6" width="18" height="12" rx="2.6"/><path d="M16.5 12h2"/>',
+  layers: '<path d="m12 3.5 8.5 4.6-8.5 4.6L3.5 8.1 12 3.5Z"/><path d="m3.5 13 8.5 4.6 8.5-4.6"/>',
+  pin: '<path d="M12 21.5s7-6.6 7-11.5a7 7 0 1 0-14 0c0 4.9 7 11.5 7 11.5Z"/><circle cx="12" cy="10" r="2.4"/>',
+  clock: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/>',
+  user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.4-4 4.3-6 7.5-6s6.1 2 7.5 6"/>',
+  mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="m4.2 7.5 7.8 5.6 7.8-5.6"/>',
+  shield: '<path d="M12 3.2 5 6.1v5.7c0 4.4 2.9 7.4 7 8.9 4.1-1.5 7-4.5 7-8.9V6.1l-7-2.9Z"/><path d="m9 11.9 2.1 2.1 4-4"/>',
+  check: '<path d="m5 12.8 4.4 4.4L19 6.5"/>',
+  alert: '<path d="M12 4 3.4 19.6h17.2L12 4Z"/><path d="M12 10v3.6M12 16.6h.01"/>',
+  arrowRight: '<path d="M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5"/>',
+  arrowLeft: '<path d="M19.5 12h-15M11 5.5 4.5 12l6.5 6.5"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-1.9 6.1"/><path d="M20 4.5V11h-6.4"/>',
+  sparkle: '<path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6.4 6.4l2.4 2.4M15.2 15.2l2.4 2.4M17.6 6.4l-2.4 2.4M8.8 15.2l-2.4 2.4"/>',
+  bot: '<rect x="4" y="8" width="16" height="11" rx="3.2"/><path d="M12 4.2V8M9 13.2h.01M15 13.2h.01M9.5 16.4h5"/>',
+  camera: '<path d="M4 8.5h3l1.4-2h7.2L17 8.5h3v10.5H4V8.5Z"/><circle cx="12" cy="13.6" r="3.1"/>',
+  gps: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
+  play: '<path d="M8 5.5v13l11-6.5-11-6.5Z"/>',
+  playFill: '<path d="M8 5.5v13l11-6.5-11-6.5Z"/>',
+  send: '<path d="M4.5 12 20 4.5 15.5 20l-4-5.5-7-2.5Z"/>',
+  handshake: '<path d="M3.5 11.5 8 7l4 3 4-3 4.5 4.5"/><path d="M3.5 11.5v5L8 20l4-3 4 3 4.5-3.5v-5"/>',
+  ticket: '<path d="M3.5 9.5V6.5h17v3a2.5 2.5 0 0 0 0 5v3h-17v-3a2.5 2.5 0 0 0 0-5Z"/><path d="M12 7v10"/>',
+  chat: '<path d="M20.5 12c0 4.1-3.8 7.4-8.5 7.4-1 0-2-.15-2.9-.42L4 20.5l1.5-4.1A7 7 0 0 1 3.5 12C3.5 7.9 7.3 4.6 12 4.6s8.5 3.3 8.5 7.4Z"/>',
+  info: '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.5M12 7.8h.01"/>'
+};
+function icon(name, cls = 'w-5 h-5') {
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name] || ''}</svg>`;
+}
+const CAT_ICON = { bag:'bag', phone:'phone', wallet:'wallet', keys:'key', bottle:'bottle', electronics:'phone', clothing:'layers', documents:'layers', jewellery:'layers', other:'layers' };
+
+/* ---------- toast ---------- */
+function toast(msg, kind = 'info') {
+  const t = $('#toast'), inner = $('#toastInner');
+  const map = { error: ['bg-rose-600 text-white', 'alert'], ok: ['bg-emerald-600 text-white', 'check'], info: ['bg-ink text-white', 'info'] };
+  const [cls, ic] = map[kind] || map.info;
+  inner.className = `flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-sm font-medium ${cls}`;
+  inner.innerHTML = icon(ic, 'w-4 h-4 shrink-0') + `<span>${esc(msg)}</span>`;
+  t.classList.remove('hidden');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 4200);
+}
+
+/* ---------- API ---------- */
+async function api(path, opts={}) {
+  const res = await fetch(API + path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok) {
+    const msg = (data && (data.error || data.detail)) || `Request failed (${res.status})`;
+    throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+  }
+  return data;
+}
+
+/* ---------- badges & bits ---------- */
+const STATUS_STYLE = {
+  open:      'bg-slate-100 text-slate-600 ring-slate-200',
+  matched:   'bg-indigo-50 text-indigo-700 ring-indigo-200',
+  verifying: 'bg-amber-50 text-amber-700 ring-amber-200',
+  verified:  'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  returned:  'bg-teal-50 text-teal-700 ring-teal-200',
+  rejected:  'bg-rose-50 text-rose-700 ring-rose-200',
+  uncertain: 'bg-amber-50 text-amber-700 ring-amber-200'
+};
+const statusBadge = (s) => `<span class="pill ring-1 ${STATUS_STYLE[s] || STATUS_STYLE.open}">${esc(t('st_' + (s || 'open')))}</span>`;
+const typeBadge = (tKey) => tKey === 'lost'
+  ? `<span class="pill bg-rose-500 text-white shadow-sm">${esc(t('type_lost'))}</span>`
+  : `<span class="pill bg-emerald-500 text-white shadow-sm">${esc(t('type_found'))}</span>`;
+
+function thumb(it, cls = 'w-full h-full') {
+  if (it && it.image) {
+    return `<img src="${esc(it.image)}" alt="" class="${cls} object-cover" loading="lazy" onerror="this.style.display='none'">`;
+  }
+  return `<div class="${cls} bg-slate-100 grid place-items-center text-slate-400">${icon(CAT_ICON[(it && it.category) || 'other'] || 'layers', 'w-8 h-8')}</div>`;
+}
+
+function ring(pct, size = 62) {
+  const r = (size - 9) / 2, c = 2 * Math.PI * r, off = c * (1 - Math.min(100, pct) / 100);
+  const col = pct >= 80 ? '#10b981' : pct >= 65 ? '#65a30d' : pct >= 50 ? '#f59e0b' : '#94a3b8';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="shrink-0" aria-label="${Math.round(pct)} percent">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#eef1f6" stroke-width="6"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"/>
+    <text x="50%" y="50%" dy=".34em" text-anchor="middle" font-size="${(size*0.27).toFixed(1)}" font-weight="800" fill="#0b1220" font-family="Inter,sans-serif">${Math.round(pct)}</text>
+  </svg>`;
+}
+
+/* ---------- activity ---------- */
+const AGENT_STYLE = {
+  'Intake Agent':       { icon:'search',    color:'text-sky-600',    dot:'bg-sky-500' },
+  'Location Agent':     { icon:'pin',       color:'text-indigo-600', dot:'bg-indigo-500' },
+  'Matching Agent':     { icon:'layers',    color:'text-indigo-600', dot:'bg-indigo-500' },
+  'Verification Agent': { icon:'shield',    color:'text-amber-600',  dot:'bg-amber-500' },
+  'Notification Agent': { icon:'mail',      color:'text-fuchsia-600',dot:'bg-fuchsia-500' },
+  'Recovery Agent':     { icon:'handshake', color:'text-emerald-600',dot:'bg-emerald-500' },
+  'System':             { icon:'info',      color:'text-slate-500',  dot:'bg-slate-400' }
+};
+const LEVEL_RING = { success:'ring-emerald-200 bg-emerald-50/40', warn:'ring-amber-200 bg-amber-50/50', error:'ring-rose-200 bg-rose-50/60', info:'ring-slate-200 bg-white' };
+
+async function loadActivity(limit = 60) {
+  try { return (await api(`/api/activity?limit=${limit}`)).activity; } catch (e) { return []; }
+}
+
+function activityRow(a, compact = false) {
+  const st = AGENT_STYLE[a.agent] || AGENT_STYLE.System;
+  return `<div class="card ring-1 ${LEVEL_RING[a.level] || LEVEL_RING.info} ${compact ? 'p-3' : 'p-3.5'}">
+    <div class="flex items-center gap-2 text-[11px]">
+      <span class="${st.color}">${icon(st.icon, 'w-3.5 h-3.5')}</span>
+      <span class="font-bold ${st.color}">${esc(a.agent)}</span>
+      ${a.item_id ? `<span class="text-slate-400">· item #${a.item_id}</span>` : ''}
+      <span class="ml-auto text-slate-400">${ago(a.created_at)}</span>
+    </div>
+    <div class="text-[13px] font-semibold text-slate-800 mt-1.5 leading-snug">${esc(a.action)}</div>
+    ${a.result ? `<div class="text-[12px] text-slate-500 mt-0.5 leading-snug">${esc(a.result)}</div>` : ''}
+  </div>`;
+}
+
+function timelineList(acts, compact = false) {
+  if (!acts.length) {
+    return `<div class="card p-8 text-center">
+      <div class="w-11 h-11 rounded-full bg-slate-100 text-slate-400 grid place-items-center mx-auto">${icon('layers', 'w-5 h-5')}</div>
+      <p class="text-sm font-semibold text-slate-700 mt-3">No agent activity yet</p>
+      <p class="text-xs text-slate-500 mt-1">Post an item or press Run demo to start the agents.</p>
+    </div>`;
+  }
+  return `<ol class="relative">${acts.map((a, i) => {
+    const st = AGENT_STYLE[a.agent] || AGENT_STYLE.System;
+    const last = i === acts.length - 1;
+    return `<li class="flex gap-3.5">
+      <div class="flex flex-col items-center pt-1.5">
+        <span class="rail-dot ${st.dot}"></span>
+        ${last ? '' : '<span class="rail-line"></span>'}
+      </div>
+      <div class="flex-1 pb-3.5">${activityRow(a, compact)}</div>
+    </li>`;
+  }).join('')}</ol>`;
+}
+
+async function refreshDrawer() {
+  const acts = await loadActivity(40);
+  const cnt = $('#logCount');
+  if (cnt) cnt.textContent = acts.length;
+  if (!state.drawerOpen) return;
+  $('#drawerBody').innerHTML = timelineList(acts, true);
+}
+function openDrawer() {
+  state.drawerOpen = true;
+  $('#drawer').classList.remove('translate-x-full');
+  $('#overlay').classList.remove('hidden');
+  refreshDrawer();
+}
+function closeDrawer() {
+  state.drawerOpen = false;
+  $('#drawer').classList.add('translate-x-full');
+  $('#overlay').classList.add('hidden');
+}
+
+/* =========================================================================
+   VIEWS
+   ========================================================================= */
+function skeletonCards(n = 6) {
+  return Array.from({length:n}).map(() => `
+    <div class="card overflow-hidden"><div class="skeleton aspect-[4/3] rounded-none"></div>
+      <div class="p-4 space-y-2"><div class="skeleton h-3.5 w-4/5"></div><div class="skeleton h-3 w-3/5"></div><div class="skeleton h-3 w-2/5"></div></div>
+    </div>`).join('');
+}
+
+const AGENT_STEPS = [
+  { icon:'search',    titleKey:'ag_intake_title',   descKey:'ag_intake_desc',   accent:'#0284c7', badge:'bg-sky-50 text-sky-600' },
+  { icon:'pin',       titleKey:'ag_location_title', descKey:'ag_location_desc', accent:'#4f46e5', badge:'bg-indigo-50 text-indigo-600' },
+  { icon:'layers',    titleKey:'ag_matching_title', descKey:'ag_matching_desc', accent:'#7c3aed', badge:'bg-indigo-50 text-indigo-600' },
+  { icon:'shield',    titleKey:'ag_verify_title',   descKey:'ag_verify_desc',   accent:'#d97706', badge:'bg-amber-50 text-amber-600' },
+  { icon:'handshake', titleKey:'ag_recovery_title', descKey:'ag_recovery_desc', accent:'#059669', badge:'bg-emerald-50 text-emerald-600' }
+];
+
+const INDIA_CITIES = ['all', 'Bengaluru', 'New Delhi', 'Mumbai', 'Hyderabad', 'Pune', 'Chennai', 'Kolkata', 'Jaipur'];
+
+function viewHome() {
+  return `
+  <section class="mb-7">
+    <div class="relative overflow-hidden rounded-3xl hero-shell text-white p-6 sm:p-10">
+      <div class="absolute inset-0 grid-pattern opacity-35"></div>
+      <div class="relative max-w-2xl">
+        <h1 class="text-3xl sm:text-[42px] font-extrabold tracking-tight leading-[1.08]">${esc(t('hero_title'))}</h1>
+        <p class="text-slate-300/90 mt-3 text-sm sm:text-base leading-relaxed">${esc(t('hero_desc'))}</p>
+      </div>
+      <div class="relative mt-7 grid sm:grid-cols-2 gap-3.5 max-w-2xl">
+        <a href="#/report/lost" class="group hero-action rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+          <span class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 grid place-items-center shrink-0 ring-1 ring-rose-100">${icon('search', 'w-5 h-5')}</span>
+          <span class="min-w-0">
+            <span class="block font-extrabold text-[15px] text-ink">${esc(t('lost_cta'))}</span>
+            <span class="block text-[11.5px] text-slate-500 mt-0.5">${esc(t('lost_sub'))}</span>
+          </span>
+          <span class="ml-auto text-slate-300 group-hover:text-rose-500 transition">${icon('arrowRight', 'w-5 h-5')}</span>
+        </a>
+        <a href="#/report/found" class="group hero-action rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+          <span class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center shrink-0 ring-1 ring-emerald-100">${icon('handshake', 'w-5 h-5')}</span>
+          <span class="min-w-0">
+            <span class="block font-extrabold text-[15px] text-ink">${esc(t('found_cta'))}</span>
+            <span class="block text-[11.5px] text-slate-500 mt-0.5">${esc(t('found_sub'))}</span>
+          </span>
+          <span class="ml-auto text-slate-300 group-hover:text-emerald-500 transition">${icon('arrowRight', 'w-5 h-5')}</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-8">
+    <div class="flex items-center justify-between mb-2.5">
+      <span class="section-kicker">${icon('sparkle', 'w-3.5 h-3.5')} ${esc(t('pipeline'))}</span>
+      <span class="text-[11px] text-slate-400 sm:hidden">${esc(t('swipe'))}</span>
+    </div>
+    <div class="agent-grid">
+      ${AGENT_STEPS.map((s, i) => `
+        <div class="card agent-step-card p-4 relative flex flex-col" style="border-top-color:${s.accent}">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg ${s.badge} grid place-items-center shrink-0">${icon(s.icon, 'w-4 h-4')}</span>
+            <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">${esc(t('agent_label'))} ${i+1}</span>
+          </div>
+          <div class="font-bold text-[13.5px] mt-2.5 text-ink">${esc(t(s.titleKey))}</div>
+          <p class="text-[11.5px] text-slate-500 mt-1 leading-snug">${esc(t(s.descKey))}</p>
+        </div>`).join('')}
+    </div>
+  </section>
+
+  <section>
+    <div class="flex flex-wrap items-center gap-3 mb-3">
+      <div>
+        <h2 class="text-lg font-extrabold tracking-tight text-ink">${esc(t('feed_title'))}</h2>
+        <div id="statsRow" class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 mt-0.5"></div>
+      </div>
+      <div class="home-controls">
+        <div class="home-search-wrap">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">${icon('search', 'w-4 h-4')}</span>
+          <input id="homeSearch" placeholder="${esc(t('search_ph'))}" class="field pl-9 py-2 text-[13px] w-full sm:w-52">
+        </div>
+        <div id="filterRow" class="flex gap-1 bg-white border border-slate-200 rounded-xl p-1 shrink-0">
+          ${[['all', t('f_all')],['lost', t('f_lost')],['found', t('f_found')],['my-lost', t('f_my_lost')]].map(([f, lbl]) => `<button data-filter="${f}" class="px-2.5 py-1.5 rounded-lg text-[12px] font-bold text-slate-500">${esc(lbl)}</button>`).join('')}
+        </div>
+        <div id="viewSwitch" class="flex gap-1 bg-white border border-slate-200 rounded-xl p-1 shrink-0" role="group" aria-label="Feed view">
+          <button type="button" data-view="grid" class="px-2.5 py-1.5 rounded-lg text-[12px] font-bold">${esc(t('v_grid'))}</button>
+          <button type="button" data-view="map" class="px-2.5 py-1.5 rounded-lg text-[12px] font-bold flex items-center gap-1">${icon('pin','w-3.5 h-3.5')} ${esc(t('v_map'))}</button>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div id="cityRow" class="city-strip flex-1">
+        ${INDIA_CITIES.map(c => `<button type="button" data-city="${c}" class="city-chip ${state.homeCity === c ? 'active' : ''}">${c === 'all' ? esc(t('all_india')) : c}</button>`).join('')}
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <select id="homeCat" class="field py-1.5 px-2.5 text-[12px] font-semibold" style="width:auto">
+          ${[['all',t('cat_all')],['bag',t('cat_bag')],['phone',t('cat_phone')],['wallet',t('cat_wallet')],['keys',t('cat_keys')],['bottle',t('cat_bottle')],['electronics',t('cat_electronics')],['other',t('cat_other')]].map(([v,l]) => `<option value="${v}">${esc(l)}</option>`).join('')}
+        </select>
+        <select id="homeSort" class="field py-1.5 px-2.5 text-[12px] font-semibold" style="width:auto">
+          <option value="newest">${esc(t('sort_newest'))}</option>
+          <option value="matched">${esc(t('sort_matched'))}</option>
+        </select>
+      </div>
+    </div>
+    <div id="feedMapWrap" class="card overflow-hidden hidden mb-4">
+      <div id="feedMap" class="bg-slate-100"></div>
+      <div class="px-4 py-2.5 border-t border-slate-100 flex flex-wrap items-center gap-3 text-[11.5px] text-slate-500">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> ${esc(t('f_lost'))}</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ${esc(t('f_found'))}</span>
+        <span id="mapCountLabel" class="ml-auto font-semibold text-slate-600"></span>
+      </div>
+    </div>
+    <div id="itemGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${skeletonCards(6)}</div>
+  </section>`;
+}
+
+function itemCard(it) {
+  const attrs = it.ai_attributes || {};
+  const cat = attrs.category || it.category || 'item';
+  const brand = (attrs.brand && attrs.brand.toLowerCase() !== 'unknown') ? attrs.brand : '';
+  const mc = it.match_count || 0;
+  return `<a href="#/item/${it.id}" class="card card-hover overflow-hidden block group fade-in">
+    <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+      ${thumb(it, 'w-full h-full transition duration-300 group-hover:scale-[1.03]')}
+      <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 to-transparent"></div>
+      <div class="absolute top-2.5 left-2.5 flex gap-1.5">${typeBadge(it.type)}</div>
+      <div class="absolute top-2.5 right-2.5">${statusBadge(it.status)}</div>
+      ${brand ? `<span class="absolute bottom-2.5 left-2.5 pill bg-black/50 text-white glass-badge text-[10px]">${esc(brand)}</span>` : ''}
+      ${mc > 0 ? `<span class="absolute bottom-2.5 right-2.5 pill bg-indigo-600 text-white text-[10px]">${mc} match${mc === 1 ? '' : 'es'}</span>` : ''}
+    </div>
+    <div class="p-4">
+      <div class="font-bold text-[14.5px] leading-snug line-clamp-2 text-ink group-hover:text-indigo-600 transition">${esc(it.title)}</div>
+      <div class="flex items-center gap-1.5 text-[12px] text-slate-500 mt-2">
+        <span class="text-indigo-500 shrink-0">${icon('pin', 'w-3.5 h-3.5')}</span>
+        <span class="truncate">${esc(it.location_text || 'Location not given')}</span>
+      </div>
+      <div class="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-400">
+        <span class="flex items-center gap-1">${icon('clock', 'w-3.5 h-3.5')}${ago(it.timestamp)}</span>
+        <span class="chip ml-auto capitalize">${esc(cat)}</span>
+      </div>
+    </div>
+  </a>`;
+}
+
+function renderFeedMap(items) {
+  const el = $('#feedMap');
+  if (!el) return;
+  const pinned = items.filter(i => i.lat !== null && i.lat !== undefined && i.lng !== null && i.lng !== undefined);
+  const cntLbl = $('#mapCountLabel');
+  if (cntLbl) cntLbl.textContent = `${pinned.length} item(s) pinned`;
+  const center = pinned.length
+    ? { lat: pinned.reduce((s, i) => s + Number(i.lat), 0) / pinned.length,
+        lng: pinned.reduce((s, i) => s + Number(i.lng), 0) / pinned.length }
+    : { lat: 20.5937, lng: 78.9629 };
+  const pins = pinned.map(i => ({
+    id: i.id, lat: Number(i.lat), lng: Number(i.lng),
+    color: i.type === 'lost' ? '#e11d48' : '#059669',
+    label: i.title,
+    type: i.type,
+    loc: i.location_text || ''
+  }));
+
+  const drawFallback = () => {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'w-full h-full block';
+    el.innerHTML = '';
+    el.appendChild(canvas);
+    drawSchematic(canvas, { center, spanLat: pinned.length > 1 ? 16 : 0.04, pins: pins.slice(0, 20), centerLabel: 'India Live Feed' });
+  };
+  drawFallback();
+
+  Promise.all([MAPS.ensureLeaflet(), MAPS.tilesWork(center.lat, center.lng)]).then(([lib, tiles]) => {
+    if (!lib || !tiles || !window.L || !el.isConnected) return;
+    try {
+      const holder = document.createElement('div');
+      holder.className = 'w-full h-full';
+      el.innerHTML = '';
+      el.appendChild(holder);
+      const map = L.map(holder, { attributionControl: false }).setView([center.lat, center.lng], 5);
+      const prov = MAPS.provider || TILE_PROVIDERS[0];
+      L.tileLayer(prov.url, { maxZoom: 19, subdomains: prov.subdomains, attribution: prov.attr }).addTo(map);
+      const bounds = [];
+      pins.forEach(pp => {
+        bounds.push([pp.lat, pp.lng]);
+        L.circleMarker([pp.lat, pp.lng], {
+          radius: 9, color: '#fff', weight: 2, fillColor: pp.color, fillOpacity: 0.95
+        }).addTo(map).bindPopup(
+          `<div style="min-width:160px;font-family:Inter,sans-serif">
+            <div style="font-size:10px;font-weight:800;color:${pp.color};text-transform:uppercase">${esc(pp.type)}</div>
+            <div style="font-weight:700;font-size:13px;margin:2px 0">${esc(pp.label)}</div>
+            <div style="font-size:11px;color:#64748b;margin-bottom:6px">${esc(pp.loc)}</div>
+            <a href="#/item/${pp.id}" style="font-size:11px;font-weight:700;color:#4f46e5;text-decoration:none">View item →</a>
+          </div>`
+        );
+      });
+      if (bounds.length > 1) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+      else if (bounds.length === 1) map.setView(bounds[0], 14);
+      setTimeout(() => { try { map.invalidateSize(); } catch (_) {} }, 200);
+    } catch (_) {}
+  });
+}
+
+async function mountHome() {
+  const data = await api('/api/items');
+  const render = () => {
+    const grid = $('#itemGrid');
+    const mapWrap = $('#feedMapWrap');
+    if (!grid) return;  // the view changed while this request was in flight
+    const q = state.homeQuery.toLowerCase().trim();
+    const city = (state.homeCity || 'all').toLowerCase();
+    const catFilter = (state.homeCat || 'all').toLowerCase();
+    const myIds = new Set(getMyLostIds());
+    let items = data.items.filter(i => {
+      const cat = String((i.ai_attributes && i.ai_attributes.category) || i.category || 'other').toLowerCase();
+      const hay = [i.title, i.location_text, i.category, i.brand, cat].join(' ').toLowerCase();
+      const typeOk = state.homeFilter === 'my-lost'
+        ? (i.type === 'lost' && myIds.has(i.id))
+        : (state.homeFilter === 'all' || i.type === state.homeFilter);
+      return typeOk
+        && (city === 'all' || hay.includes(city))
+        && (catFilter === 'all' || cat === catFilter)
+        && (!q || hay.includes(q));
+    });
+    if (state.homeSort === 'matched') {
+      items = [...items].sort((a, b) => (b.match_count || 0) - (a.match_count || 0));
+    }
+
+    const isMap = state.homeView === 'map';
+    if (mapWrap) mapWrap.classList.toggle('hidden', !isMap);
+    grid.classList.toggle('hidden', isMap);
+    if (isMap) {
+      renderFeedMap(items);
+    } else {
+      grid.innerHTML = items.length ? items.map(itemCard).join('') : `
+        <div class="card p-10 text-center sm:col-span-2 lg:col-span-3">
+          <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 grid place-items-center mx-auto">${icon('search', 'w-6 h-6')}</div>
+          <p class="font-bold mt-3">${state.homeFilter === 'my-lost' ? 'No registered lost items in this browser yet' : 'Nothing matches that filter'}</p>
+          <p class="text-sm text-slate-500 mt-1">${state.homeFilter === 'my-lost' ? 'Register a lost item or look up your submissions by email in My Lost.' : 'Try another city, category, or search term.'}</p>
+          ${state.homeFilter === 'my-lost' ? `<div class="mt-4 flex justify-center gap-2"><a href="#/report/lost" class="btn btn-primary btn-sm">Report a lost item</a><a href="#/my-lost" class="btn btn-ghost btn-sm">Look up by email</a></div>` : ''}
+        </div>`;
+    }
+    const stats = $('#statsRow'); if (stats) stats.innerHTML = `
+      <span class="flex items-center gap-1.5 text-rose-600">${icon('search','w-3.5 h-3.5')}${data.counts.lost} lost</span>
+      <span class="text-slate-300">·</span>
+      <span class="flex items-center gap-1.5 text-emerald-600">${icon('handshake','w-3.5 h-3.5')}${data.counts.found} found</span>
+      <span class="text-slate-300">·</span>
+      <span class="flex items-center gap-1.5 text-slate-500">${data.counts.open} active</span>`;
+    $$('#filterRow button').forEach(b => {
+      const on = b.dataset.filter === state.homeFilter;
+      b.className = `px-2.5 py-1.5 rounded-lg text-[12px] font-bold transition ${on ? 'bg-ink text-white' : 'text-slate-500 hover:bg-slate-100'}`;
+    });
+    $$('#viewSwitch button').forEach(b => {
+      const on = b.dataset.view === state.homeView;
+      b.className = `px-2.5 py-1.5 rounded-lg text-[12px] font-bold transition flex items-center gap-1 ${on ? 'bg-ink text-white' : 'text-slate-500 hover:bg-slate-100'}`;
+    });
+    $$('#cityRow button').forEach(b => {
+      b.classList.toggle('active', b.dataset.city === state.homeCity);
+    });
+  };
+  render();
+  $$('#filterRow button').forEach(b => b.onclick = () => { state.homeFilter = b.dataset.filter; render(); });
+  $$('#viewSwitch button').forEach(b => b.onclick = () => { state.homeView = b.dataset.view; render(); });
+  $$('#cityRow button').forEach(b => b.onclick = () => { state.homeCity = b.dataset.city; render(); });
+  const catEl = $('#homeCat');
+  if (catEl) { catEl.value = state.homeCat; catEl.onchange = () => { state.homeCat = catEl.value; render(); }; }
+  const sortEl = $('#homeSort');
+  if (sortEl) { sortEl.value = state.homeSort; sortEl.onchange = () => { state.homeSort = sortEl.value; render(); }; }
+  const s = $('#homeSearch');
+  if (s) {
+    s.value = state.homeQuery;
+    s.oninput = () => { state.homeQuery = s.value; render(); };
+  }
+}
+
+/* =========================================================================
+   Maps: Leaflet + OpenStreetMap when the network allows it, otherwise a
+   built-in schematic canvas map, so the app never depends on a CDN.
+   ========================================================================= */
+/* Map tiles: tried in order, first one that really answers wins. If none do, the app
+   keeps its built-in schematic map instead of showing broken tiles. */
+const TILE_PROVIDERS = [
+  { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+    subdomains: '', attr: 'Tiles \u00a9 Esri' },
+  { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    subdomains: '', attr: '\u00a9 OpenStreetMap contributors' }
+];
+
+const MAPS = {
+  _p: null,
+  _tiles: null,
+  provider: null,
+
+  ensureLeaflet() {
+    if (MAPS._p) return MAPS._p;
+    MAPS._p = new Promise((resolve) => {
+      if (window.L) return resolve(true);
+      let done = false;
+      const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
+      try {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        document.head.appendChild(css);
+        const sc = document.createElement('script');
+        sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        sc.onload = () => finish(!!window.L);
+        sc.onerror = () => finish(false);
+        document.head.appendChild(sc);
+        setTimeout(() => finish(!!window.L), 3000);
+      } catch (e) { finish(false); }
+    });
+    return MAPS._p;
+  },
+
+  /* A blocked provider answers 403, which still "loads" as an image, so ask for a
+     single tile and check it before building the map. */
+  probe(url, subdomains, lat, lng) {
+    return new Promise((resolve) => {
+      const z = 14, n = Math.pow(2, z);
+      const x = Math.floor(((lng + 180) / 360) * n);
+      const latRad = (lat * Math.PI) / 180;
+      const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n);
+      const img = new Image();
+      let done = false;
+      const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
+      const timer = setTimeout(() => finish(false), 3000);
+      img.onload = () => { clearTimeout(timer); finish(img.naturalWidth > 0 && img.naturalHeight > 0); };
+      img.onerror = () => { clearTimeout(timer); finish(false); };
+      img.referrerPolicy = 'no-referrer';
+      img.src = url.replace('{s}', (subdomains || 'a')[0])
+                   .replace('{z}', z).replace('{x}', x).replace('{y}', y).replace('{r}', '');
+    });
+  },
+
+  async tilesWork(lat, lng) {
+    if (MAPS._tiles) return MAPS._tiles;
+    MAPS._tiles = (async () => {
+      for (const p of TILE_PROVIDERS) {
+        // eslint-disable-next-line no-await-in-loop
+        if (await MAPS.probe(p.url, p.subdomains, lat, lng)) { MAPS.provider = p; return true; }
+      }
+      return false;
+    })();
+    return MAPS._tiles;
+  }
+};
+
+const M_PER_DEG = 111320;
+function project(lat, lng, view) {
+  return {
+    x: ((lng - view.centerLng) / view.spanLng) * (view.w / 2) + view.w / 2,
+    y: -((lat - view.centerLat) / view.spanLat) * (view.h / 2) + view.h / 2
+  };
+}
+function unproject(px, py, view) {
+  return {
+    lng: view.centerLng + ((px - view.w / 2) / (view.w / 2)) * (view.spanLng / 2),
+    lat: view.centerLat - ((py - view.h / 2) / (view.h / 2)) * (view.spanLat / 2)
+  };
+}
+function hashStr(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function drawSchematic(canvas, opts) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(160, canvas.clientWidth || 320);
+  const h = Math.max(120, canvas.clientHeight || 200);
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const spanLat = opts.spanLat || 0.011;
+  const view = {
+    centerLat: opts.center.lat, centerLng: opts.center.lng, spanLat,
+    spanLng: spanLat / Math.max(0.2, Math.cos(opts.center.lat * Math.PI / 180)), w, h
+  };
+  canvas._view = view;
+
+  ctx.fillStyle = '#eef3f9'; ctx.fillRect(0, 0, w, h);
+  const seed = hashStr(opts.center.lat.toFixed(4) + ',' + opts.center.lng.toFixed(4));
+
+  const cols = 6, rows = 5;
+  for (let i = 0; i < cols; i++) {
+    for (let j = 0; j < rows; j++) {
+      const bx = (i + 0.16) * (w / cols), by = (j + 0.16) * (h / rows);
+      const bw = (w / cols) * 0.68, bh = (h / rows) * 0.68;
+      const t = (seed >>> ((i * rows + j) % 24)) % 10;
+      ctx.fillStyle = t === 0 ? '#dcebd9' : t < 3 ? '#e4eaf2' : '#e8eef6';
+      ctx.fillRect(bx, by, bw, bh);
+    }
+  }
+  ctx.strokeStyle = '#ffffff';
+  for (let i = 0; i <= cols; i++) {
+    ctx.lineWidth = i % 2 === 0 ? 9 : 5;
+    ctx.beginPath(); ctx.moveTo(i * (w / cols), 0); ctx.lineTo(i * (w / cols), h); ctx.stroke();
+  }
+  for (let j = 0; j <= rows; j++) {
+    ctx.lineWidth = j % 2 === 0 ? 9 : 5;
+    ctx.beginPath(); ctx.moveTo(0, j * (h / rows)); ctx.lineTo(w, j * (h / rows)); ctx.stroke();
+  }
+  ctx.strokeStyle = '#cfe3f5'; ctx.lineWidth = 12; ctx.beginPath();
+  ctx.moveTo(-10, h * 0.62);
+  ctx.bezierCurveTo(w * 0.3, h * 0.35, w * 0.6, h * 0.8, w + 10, h * 0.45);
+  ctx.stroke();
+
+  ctx.font = '10px Inter, system-ui, sans-serif';
+  [200, 1000].forEach((m, i) => {
+    const degLat = m / M_PER_DEG;
+    const rY = (degLat / (view.spanLat / 2)) * (h / 2);
+    const rX = (degLat / (view.spanLng / 2)) * (w / 2);
+    ctx.strokeStyle = i === 0 ? 'rgba(99,102,241,.35)' : 'rgba(99,102,241,.16)';
+    ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.ellipse(w / 2, h / 2, rX, rY, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    if (rX < w * 0.46) {
+      ctx.fillStyle = 'rgba(79,70,229,.5)';
+      ctx.fillText(m >= 1000 ? (m / 1000) + ' km' : m + ' m', w / 2 + 5, h / 2 - rY + 10);
+    }
+  });
+
+  (opts.pins || []).forEach((pin) => {
+    const pt = project(pin.lat, pin.lng, view);
+    if (pt.x < -40 || pt.x > w + 40 || pt.y < -40 || pt.y > h + 40) return;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y + 10, 7, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15,23,42,.13)'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(pt.x, pt.y + 9);
+    ctx.bezierCurveTo(pt.x - 9, pt.y - 1, pt.x - 8, pt.y - 13, pt.x, pt.y - 13);
+    ctx.bezierCurveTo(pt.x + 8, pt.y - 13, pt.x + 9, pt.y - 1, pt.x, pt.y + 9);
+    ctx.fillStyle = pin.color || '#e11d48'; ctx.fill();
+    ctx.beginPath(); ctx.arc(pt.x, pt.y - 4, 3.2, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+    if (pin.label) {
+      ctx.font = '600 10px Inter, system-ui, sans-serif';
+      const tw = ctx.measureText(pin.label).width;
+      ctx.fillStyle = 'rgba(255,255,255,.94)';
+      ctx.fillRect(pt.x - tw / 2 - 4, pt.y + 13, tw + 8, 15);
+      ctx.fillStyle = '#0b1220';
+      ctx.fillText(pin.label, pt.x - tw / 2, pt.y + 24);
+    }
+  });
+
+  ctx.font = '9px Inter, system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(15,23,42,.32)';
+  ctx.fillText('schematic map', 8, h - 7);
+  if (opts.centerLabel) {
+    const t = opts.centerLabel.length > 44 ? opts.centerLabel.slice(0, 42) + '…' : opts.centerLabel;
+    ctx.fillStyle = 'rgba(15,23,42,.45)';
+    ctx.fillText(t, w - ctx.measureText(t).width - 8, h - 7);
+  }
+}
+
+/* Interactive picker: click or drag to place the exact spot. */
+function initMapPicker(el, opts) {
+  if (!el) return null;
+  const state = { lat: opts.lat, lng: opts.lng };
+  const center = { lat: opts.lat, lng: opts.lng };
+  let map = null;
+  let marker = null;
+  let accuracyCircle = null;
+
+  function schematic() {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'w-full h-full block cursor-crosshair touch-none';
+    el.innerHTML = '';
+    el.appendChild(canvas);
+    const render = () => drawSchematic(canvas, {
+      center: { lat: center.lat, lng: center.lng },
+      spanLat: opts.spanLat || 0.011,
+      pins: [{ lat: state.lat, lng: state.lng, color: opts.color || '#4f46e5' }],
+      centerLabel: opts.label || ''
+    });
+    render();
+    const fromEvent = (ev) => {
+      const r = canvas.getBoundingClientRect();
+      const pt = unproject(ev.clientX - r.left, ev.clientY - r.top, canvas._view);
+      set(pt.lat, pt.lng, { recenter: false });
+    };
+    let dragging = false;
+    canvas.addEventListener('pointerdown', (e) => { dragging = true; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} fromEvent(e); });
+    canvas.addEventListener('pointermove', (e) => { if (dragging) fromEvent(e); });
+    canvas.addEventListener('pointerup', () => { dragging = false; });
+    canvas.addEventListener('pointercancel', () => { dragging = false; });
+    return render;
+  }
+
+  let renderSchematic = schematic();
+
+  function set(lat, lng, setOpts = {}) {
+    state.lat = Math.round(lat * 1e5) / 1e5;
+    state.lng = Math.round(lng * 1e5) / 1e5;
+    if (setOpts.recenter !== false) {
+      center.lat = state.lat;
+      center.lng = state.lng;
+    }
+    if (map) {
+      if (marker) marker.setLatLng([state.lat, state.lng]);
+      if (accuracyCircle) {
+        if (setOpts.accuracy && setOpts.accuracy > 0) {
+          accuracyCircle.setLatLng([state.lat, state.lng]).setRadius(setOpts.accuracy);
+        } else {
+          try { map.removeLayer(accuracyCircle); } catch (_) {}
+          accuracyCircle = null;
+        }
+      } else if (setOpts.accuracy && setOpts.accuracy > 0) {
+        accuracyCircle = L.circle([state.lat, state.lng], {
+          radius: setOpts.accuracy, color: '#4f46e5', weight: 1, fillOpacity: 0.1
+        }).addTo(map);
+      }
+      if (setOpts.recenter !== false) {
+        map.setView([state.lat, state.lng], setOpts.zoom || map.getZoom() || 16);
+      }
+    } else {
+      renderSchematic();
+    }
+    if (!setOpts.silent && opts.onPick) opts.onPick(state.lat, state.lng);
+  }
+
+  function upgrade() {
+    const holder = document.createElement('div');
+    holder.className = 'w-full h-full';
+    el.innerHTML = '';
+    el.appendChild(holder);
+    map = L.map(holder, { zoomControl: true, attributionControl: false }).setView([state.lat, state.lng], opts.zoom || 16);
+    const prov = MAPS.provider || TILE_PROVIDERS[0];
+    const layer = L.tileLayer(prov.url, { maxZoom: 19, subdomains: prov.subdomains, attribution: prov.attr });
+    let loaded = 0, failed = 0;
+    layer.on('tileload', () => { loaded++; });
+    layer.on('tileerror', () => {
+      failed++;
+      if (loaded === 0 && failed >= 4) {            // nothing usable: go back to the built-in map
+        try { map.remove(); } catch (e) {}
+        map = null;
+        marker = null;
+        renderSchematic = schematic();
+      }
+    });
+    layer.addTo(map);
+    marker = L.marker([state.lat, state.lng], { draggable: true }).addTo(map);
+    const place = (lat, lng) => {
+      state.lat = Math.round(lat * 1e5) / 1e5;
+      state.lng = Math.round(lng * 1e5) / 1e5;
+      marker.setLatLng([state.lat, state.lng]);
+      if (opts.onPick) opts.onPick(state.lat, state.lng);
+    };
+    map.on('click', (e) => place(e.latlng.lat, e.latlng.lng));
+    marker.on('dragend', () => { const ll = marker.getLatLng(); place(ll.lat, ll.lng); });
+    setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 250);
+  }
+
+  Promise.all([MAPS.ensureLeaflet(), MAPS.tilesWork(state.lat, state.lng)]).then(([lib, tiles]) => {
+    if (!lib || !tiles || !window.L || !el.isConnected) return;   // stay on the schematic map
+    try { upgrade(); } catch (e) { /* keep the schematic map */ }
+  });
+
+  return {
+    set,
+    get: () => ({ lat: state.lat, lng: state.lng }),
+    redraw: () => { if (!map) renderSchematic(); }
+  };
+}
+
+/* Read-only map for an item. */
+function initMiniMap(el, opts) {
+  if (!el) return;
+  let map = null;
+
+  function schematic() {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'w-full h-full block';
+    el.innerHTML = '';
+    el.appendChild(canvas);
+    drawSchematic(canvas, {
+      center: { lat: opts.center.lat, lng: opts.center.lng },
+      spanLat: opts.spanLat || 0.02,
+      pins: opts.pins || [],
+      centerLabel: opts.label || ''
+    });
+  }
+  schematic();
+
+  Promise.all([MAPS.ensureLeaflet(), MAPS.tilesWork(opts.center.lat, opts.center.lng)]).then(([lib, tiles]) => {
+    if (!lib || !tiles || !window.L || !el.isConnected) return;
+    try {
+      const holder = document.createElement('div');
+      holder.className = 'w-full h-full';
+      el.innerHTML = '';
+      el.appendChild(holder);
+      map = L.map(holder, { zoomControl: false, scrollWheelZoom: false, dragging: false, attributionControl: false })
+        .setView([opts.center.lat, opts.center.lng], opts.zoom || 15);
+      const prov = MAPS.provider || TILE_PROVIDERS[0];
+    const layer = L.tileLayer(prov.url, { maxZoom: 19, subdomains: prov.subdomains, attribution: prov.attr });
+      let loaded = 0, failed = 0;
+      layer.on('tileload', () => { loaded++; });
+      layer.on('tileerror', () => {
+        failed++;
+        if (loaded === 0 && failed >= 4) {
+          try { map.remove(); } catch (e) {}
+          map = null;
+          schematic();
+        }
+      });
+      layer.addTo(map);
+      (opts.pins || []).forEach(pp => L.circleMarker([pp.lat, pp.lng], {
+        radius: 9, color: '#fff', weight: 2, fillColor: pp.color || '#e11d48', fillOpacity: 1
+      }).addTo(map).bindPopup(pp.label || ''));
+      setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 250);
+    } catch (e) { /* keep the schematic map */ }
+  });
+}
+
+/* Optional helpers: they quietly do nothing when the network is unavailable. */
+async function reverseGeocode(lat, lng) {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4000);
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18`, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!res.ok) return null;
+    const d = await res.json();
+    return d && d.display_name ? String(d.display_name).split(',').slice(0, 3).join(',').trim() : null;
+  } catch (e) { return null; }
+}
+
+async function ipGeolocate() {
+  const endpoints = [
+    async (sig) => {
+      const r = await fetch('https://ipwho.is/', { signal: sig });
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!d || d.success === false || !Number.isFinite(Number(d.latitude)) || !Number.isFinite(Number(d.longitude))) return null;
+      const label = [d.city, d.region, d.country].filter(Boolean).slice(0, 2).join(', ');
+      return { lat: Number(d.latitude), lng: Number(d.longitude), label };
+    },
+    async (sig) => {
+      const r = await fetch('https://ipapi.co/json/', { signal: sig });
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!d || !Number.isFinite(Number(d.latitude)) || !Number.isFinite(Number(d.longitude))) return null;
+      const label = [d.city, d.region, d.country_name].filter(Boolean).slice(0, 2).join(', ');
+      return { lat: Number(d.latitude), lng: Number(d.longitude), label };
+    }
+  ];
+  for (const fn of endpoints) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 4000);
+      const hit = await fn(ctrl.signal);
+      clearTimeout(t);
+      if (hit) return hit;
+    } catch (e) { /* try next provider */ }
+  }
+  return null;
+}
+
+async function searchPlace(q) {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!res.ok) return null;
+    const arr = await res.json();
+    if (!Array.isArray(arr) || !arr.length) return null;
+    return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon), name: arr[0].display_name };
+  } catch (e) { return null; }
+}
+
+/* ---------------- report form ---------------- */
+function viewReport(type) {
+  const isLost = type === 'lost';
+  return `
+  <div class="max-w-2xl mx-auto">
+    <a href="#/home" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800">${icon('arrowLeft','w-4 h-4')} ${esc(t('back'))}</a>
+    <div class="card mt-3 overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-100 flex items-center gap-3">
+        <span class="w-11 h-11 rounded-xl ${isLost ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'} grid place-items-center">${icon(isLost ? 'search' : 'handshake','w-5 h-5')}</span>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight leading-none">${esc(isLost ? t('rep_lost_title') : t('rep_found_title'))}</h1>
+          <p class="text-[12px] text-slate-500 mt-1">${esc(t('rep_sub'))}</p>
+        </div>
+      </div>
+      <form id="reportForm" class="p-5 sm:p-6 space-y-5">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="label mb-0">Photo ${isLost ? '(a similar photo helps a lot)' : '(photo of the actual item)'}</label>
+            <button type="button" id="clearPhotoBtn" class="hidden text-[11px] font-bold text-rose-600 hover:underline">${esc(t('photo_remove'))}</button>
+          </div>
+          <label id="dropZone" class="flex items-center gap-4 p-3 rounded-xl border-2 border-dashed border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 transition cursor-pointer">
+            <span id="preview" class="w-20 h-20 rounded-lg bg-slate-100 grid place-items-center text-slate-400 overflow-hidden shrink-0">${icon('camera','w-6 h-6')}</span>
+            <span class="text-[12px] text-slate-500">
+              <span class="block font-bold text-slate-700 text-[13px]">${esc(t('photo_drop'))}</span>
+              Auto-resized before upload · optional, but it improves matching
+            </span>
+            <input id="imageInput" type="file" accept="image/*" class="hidden">
+          </label>
+        </div>
+        <div>
+          <label class="label">${esc(t('title_lbl'))}</label>
+          <input name="title" required minlength="3" placeholder="${isLost ? 'e.g. Black Adidas backpack' : 'e.g. Blue iPhone found on bench'}" class="field">
+        </div>
+        <div>
+          <label class="label">${esc(t('desc_lbl'))}</label>
+          <textarea name="description" rows="3" placeholder="Colour, brand, what was inside, marks, stickers, damage…" class="field"></textarea>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-3">
+          <div><label class="label">${esc(t('cat_lbl'))}</label>
+            <select name="category" class="field">
+              ${['','bag','phone','wallet','keys','bottle','electronics','clothing','documents','jewellery','other'].map(c => `<option value="${c}">${c || 'Auto-detect'}</option>`).join('')}
+            </select></div>
+          <div><label class="label">${esc(t('color_lbl'))}</label><input name="color" placeholder="black" class="field"></div>
+          <div><label class="label">${esc(t('brand_lbl'))}</label><input name="brand" placeholder="Adidas" class="field"></div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div><label class="label">${esc(isLost ? t('when_lost') : t('when_found'))}</label>
+            <input name="timestamp" type="datetime-local" required class="field"></div>
+          <div><label class="label">${esc(t('loc_lbl'))}</label>
+            <input name="location_text" required placeholder="e.g. Connaught Place, New Delhi or Indiranagar, Bengaluru" class="field"></div>
+        </div>
+        <div class="rounded-2xl bg-slate-50/90 border border-slate-200 p-3.5 sm:p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="label mb-0">${esc(t('exact_loc'))}</span>
+              <span id="mapLabel" class="pill bg-white text-slate-600 ring-1 ring-slate-200 tabular-nums">20.59370, 78.96290</span>
+            </div>
+            <button type="button" id="geoBtn" class="geo-pill pill bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200 transition flex items-center gap-1">${icon('gps','w-3.5 h-3.5')} ${esc(t('use_loc'))}</button>
+          </div>
+          <div id="mapPicker" class="h-52 sm:h-60 rounded-xl overflow-hidden border border-slate-200 bg-slate-100"></div>
+          <p id="geoHint" class="text-[11px] text-slate-500 mt-2">Tap or drag the pin, or ask the Location Agent below — distance is 20% of the match score.</p>
+          <div class="grid sm:grid-cols-2 gap-2.5 mt-2.5">
+            <div class="flex gap-1.5">
+              <div class="relative flex-1">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">${icon('search','w-4 h-4')}</span>
+                <input id="placeSearch" placeholder="Describe any spot in India, e.g. Connaught Place Delhi" class="field pl-9 py-2 text-[13px]">
+              </div>
+              <button type="button" id="aiLocateBtn" class="btn btn-primary btn-sm shrink-0" title="Ask the Location Agent to pin this spot">${icon('sparkle','w-3.5 h-3.5')} ${esc(t('ai_pin'))}</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input name="lat" type="number" step="any" placeholder="Latitude" class="field py-2 text-[13px] tabular-nums">
+              <input name="lng" type="number" step="any" placeholder="Longitude" class="field py-2 text-[13px] tabular-nums">
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">${esc(t('quick_pins'))}</span>
+            ${[
+              ['Bengaluru',12.9784,77.6408,'Indiranagar Metro, Bengaluru'],
+              ['New Delhi',28.6315,77.2167,'Connaught Place, New Delhi'],
+              ['Mumbai',18.9432,72.8235,'Marine Drive, Mumbai'],
+              ['Hyderabad',17.4435,78.3772,'Hitech City, Hyderabad'],
+              ['Chennai',13.0418,80.2341,'T. Nagar, Chennai'],
+              ['Pune',18.5236,73.8415,'FC Road, Pune']
+            ].map(([n,la,ln,full]) =>
+              `<button type="button" class="preset preset-chip chip transition flex items-center gap-1" data-lat="${la}" data-lng="${ln}" data-full="${full}">${icon('pin','w-3 h-3')} ${n}</button>`).join('')}
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div><label class="label">${esc(t('name_lbl'))}</label><input name="contact_name" required placeholder="Rhea Fernandes" class="field"></div>
+          <div><label class="label">${esc(t('email_lbl'))}</label><input name="contact_email" type="email" required placeholder="you@example.com" class="field"></div>
+        </div>
+        <div class="rounded-xl bg-amber-50 border border-amber-200 p-3.5">
+          <label class="label text-amber-700 flex items-center gap-1.5">
+            ${icon('shield','w-3.5 h-3.5')} ${esc(isLost ? t('secret_lost') : t('secret_found'))}
+          </label>
+          <textarea name="private_notes" rows="2" ${isLost ? 'required minlength="10"' : ''}
+            placeholder="${isLost ? 'e.g. a yellow smiley sticker on the front pocket, my name written on the inner tag, what was in the side pocket' : 'e.g. a yellow smiley sticker on the front pocket, a red bottle inside, name written on the inner tag'}"
+            class="field border-amber-200 focus:border-amber-400 focus:ring-amber-100"></textarea>
+          <p class="text-[11px] text-amber-700/80 mt-2">${isLost
+            ? 'Required. Nobody sees this — not the finder, not the public. The agent checks that whoever claims the item can describe it too.'
+            : 'Never shown publicly. The Verification Agent uses these to test the claimant.'}</p>
+        </div>
+        <button type="submit" id="submitBtn" class="btn btn-primary btn-lg w-full">
+          ${esc(isLost ? t('submit_lost') : t('submit_found'))}
+        </button>
+      </form>
+    </div>
+  </div>`;
+}
+
+function mountReport(type) {
+  const form = $('#reportForm');
+  form.timestamp.value = localInput(new Date());
+  let imageData = '';
+
+  const input = $('#imageInput');
+  const dropZone = $('#dropZone');
+  const clearPhotoBtn = $('#clearPhotoBtn');
+  const loadPhotoFile = (file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onerror = () => toast('Could not read that image file', 'error');
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => toast('Unsupported or invalid image file', 'error');
+      img.onload = () => {
+        const max = 900, scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        imageData = canvas.toDataURL('image/jpeg', 0.82);
+        $('#preview').innerHTML = `<img src="${imageData}" class="w-full h-full object-cover">`;
+        if (clearPhotoBtn) clearPhotoBtn.classList.remove('hidden');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  input.onchange = (e) => loadPhotoFile(e.target.files[0]);
+  if (dropZone) {
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drop-active'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-active'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault(); dropZone.classList.remove('drop-active');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) loadPhotoFile(e.dataTransfer.files[0]);
+    });
+  }
+  if (clearPhotoBtn) {
+    clearPhotoBtn.onclick = () => {
+      imageData = ''; input.value = '';
+      $('#preview').innerHTML = icon('camera', 'w-6 h-6');
+      clearPhotoBtn.classList.add('hidden');
+    };
+  }
+
+  /* --- map picker: the pin and the lat/lng inputs stay in sync --- */
+  const DEFAULT = { lat: 20.5937, lng: 78.9629 };   // India center, until the user picks a spot
+  let picker = null;
+  const setAutoLocationText = (text) => {
+    if (!text) return;
+    if (!form.location_text.value.trim() || form.location_text.dataset.auto === '1') {
+      form.location_text.value = text;
+      form.location_text.dataset.auto = '1';
+    }
+  };
+  form.location_text.addEventListener('input', () => {
+    delete form.location_text.dataset.auto;
+  });
+  const applyPoint = (lat, lng, opts2) => {
+    form.lat.value = lat.toFixed(5);
+    form.lng.value = lng.toFixed(5);
+    if (picker && !(opts2 && opts2.fromMap)) {
+      picker.set(lat, lng, { zoom: opts2 && opts2.zoom, accuracy: opts2 && opts2.accuracy });
+    }
+    const lbl = $('#mapLabel');
+    if (lbl) lbl.textContent = lat.toFixed(5) + ', ' + lng.toFixed(5);
+  };
+  picker = initMapPicker($('#mapPicker'), {
+    lat: DEFAULT.lat, lng: DEFAULT.lng, zoom: 5, spanLat: 28,
+    color: type === 'lost' ? '#e11d48' : '#059669',
+    onPick: (lat, lng) => {
+      form.lat.value = lat.toFixed(5);
+      form.lng.value = lng.toFixed(5);
+      if (!$('#placeSearch').dataset.manual) {
+        reverseGeocode(lat, lng).then(name => {
+          setAutoLocationText(name);
+        });
+      }
+    }
+  });
+
+  ['lat', 'lng'].forEach((k) => {
+    form[k].addEventListener('input', () => {
+      const la = parseFloat(form.lat.value), ln = parseFloat(form.lng.value);
+      if (Number.isFinite(la) && Number.isFinite(ln) && picker) {
+        picker.set(la, ln, { silent: true, recenter: true });
+      }
+    });
+  });
+
+  const geoBtn = $('#geoBtn');
+  const geoHint = $('#geoHint');
+  const geoBtnDefault = geoBtn.innerHTML;
+  geoBtn.onclick = async (e) => {
+    e.preventDefault();
+    if (geoBtn.disabled) return;
+    geoBtn.disabled = true;
+    geoBtn.innerHTML = `${icon('gps','w-3.5 h-3.5 animate-spin')} Locating…`;
+    delete $('#placeSearch').dataset.manual;
+
+    const askGeo = (highAcc, timeoutMs, maxAgeMs) => new Promise((resolve, reject) => {
+      if (!navigator.geolocation) return reject(new Error('unsupported'));
+      navigator.geolocation.getCurrentPosition(
+        (p) => resolve(p),
+        (err) => reject(err),
+        { enableHighAccuracy: highAcc, timeout: timeoutMs, maximumAge: maxAgeMs }
+      );
+    });
+
+    const getDevicePos = async () => {
+      try {
+        return await askGeo(true, 10000, 0);
+      } catch (err) {
+        // Retry with network/Wi-Fi accuracy if high-accuracy GPS timed out or was unavailable.
+        if (err && (err.code === 2 || err.code === 3)) {
+          return await askGeo(false, 8000, 30000);
+        }
+        throw err;
+      }
+    };
+
+    try {
+      const p = await getDevicePos();
+      const acc = Math.round(p.coords.accuracy || 0);
+      const zoom = acc > 0 && acc <= 150 ? 18 : 16;
+      applyPoint(p.coords.latitude, p.coords.longitude, { zoom, accuracy: acc || null });
+      if (geoHint) {
+        geoHint.textContent = acc
+          ? `Exact device location set (±${acc} m). Drag the pin if you want to fine-tune.`
+          : 'Exact device location set. Drag the pin if you want to fine-tune.';
+        geoHint.className = 'text-[11px] text-emerald-700 font-medium mt-1.5';
+      }
+      toast(acc ? `Exact location set (±${acc} m)` : 'Exact location set from your device', 'ok');
+    } catch (geoErr) {
+      const approx = await ipGeolocate();
+      const secureNote = !window.isSecureContext
+        ? 'Open http://localhost:8000 (not 0.0.0.0) for exact browser GPS.'
+        : (geoErr && geoErr.code === 1
+            ? 'Device location permission is blocked in this browser/webview — open in Chrome/Safari with Location enabled, or search/drag the pin.'
+            : 'Device GPS unavailable — drag the pin or search your street above.');
+      if (approx) {
+        applyPoint(approx.lat, approx.lng, { zoom: 13 });
+        setAutoLocationText(approx.label);
+        if (geoHint) {
+          geoHint.textContent = `Approximate network location (${approx.label || 'city level'}). ${secureNote}`;
+          geoHint.className = 'text-[11px] text-amber-700 font-medium mt-1.5';
+        }
+        toast(`Approximate location set (${approx.label || 'network'}) — drag pin or search exact street`, 'info');
+      } else {
+        if (geoHint) {
+          geoHint.textContent = secureNote;
+          geoHint.className = 'text-[11px] text-rose-600 font-medium mt-1.5';
+        }
+        toast(secureNote, 'error');
+      }
+    } finally {
+      geoBtn.disabled = false;
+      geoBtn.innerHTML = geoBtnDefault;
+    }
+  };
+
+  $$('.preset').forEach(b => b.onclick = () => {
+    delete $('#placeSearch').dataset.manual;
+    applyPoint(parseFloat(b.dataset.lat), parseFloat(b.dataset.lng), { zoom: 15 });
+    setAutoLocationText(b.dataset.full || (b.textContent.trim() + ', India'));
+    toast('Pin set to ' + b.textContent.trim(), 'ok');
+  });
+
+  const search = $('#placeSearch');
+  const aiLocateBtn = $('#aiLocateBtn');
+  const aiLocateDefault = aiLocateBtn ? aiLocateBtn.innerHTML : '';
+  const runLocationAgent = async () => {
+    const q = search.value.trim();
+    if (!q || q.length < 2) return toast('Type a street, landmark, or area clue first', 'error');
+    if (aiLocateBtn) {
+      aiLocateBtn.disabled = true;
+      aiLocateBtn.innerHTML = `<span class="w-3.5 h-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin"></span> Pinning…`;
+    }
+    try {
+      const cur = picker ? picker.get() : DEFAULT;
+      const [agentRes, osmHit] = await Promise.all([
+        api('/api/agents/locate', { method: 'POST', body: { query: q, lat: cur.lat, lng: cur.lng } }),
+        searchPlace(q + (q.toLowerCase().includes('india') ? '' : ', India'))
+      ]);
+      let finalLat = agentRes.lat, finalLng = agentRes.lng, label = agentRes.place_name;
+      let zoom = agentRes.confidence === 'high' ? 17 : 15;
+      if (osmHit && Number.isFinite(osmHit.lat) && Number.isFinite(osmHit.lng)) {
+        finalLat = osmHit.lat;
+        finalLng = osmHit.lng;
+        zoom = 17;
+      } else if (agentRes.search_query && agentRes.search_query !== q) {
+        const refinedHit = await searchPlace(agentRes.search_query);
+        if (refinedHit && Number.isFinite(refinedHit.lat) && Number.isFinite(refinedHit.lng)) {
+          finalLat = refinedHit.lat;
+          finalLng = refinedHit.lng;
+          zoom = 17;
+        }
+      }
+      search.dataset.manual = '1';
+      applyPoint(finalLat, finalLng, { zoom });
+      setAutoLocationText(label);
+      if (geoHint) {
+        geoHint.textContent = `Location Agent (${agentRes.engine}): ${agentRes.note || label}`;
+        geoHint.className = 'text-[11px] text-indigo-600 font-medium mt-1.5';
+      }
+      refreshDrawer();
+      toast(`Location Agent pinned: ${label.split(',')[0]}`, 'ok');
+    } catch (err) {
+      toast(err.message || 'Location Agent could not resolve that place', 'error');
+    } finally {
+      if (aiLocateBtn) {
+        aiLocateBtn.disabled = false;
+        aiLocateBtn.innerHTML = aiLocateDefault;
+      }
+    }
+  };
+  if (aiLocateBtn) aiLocateBtn.onclick = runLocationAgent;
+  search.onkeydown = async (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    runLocationAgent();
+  };
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('#submitBtn');
+    btn.disabled = true;
+    btn.innerHTML = `<span class="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span> Agents are working…`;
+    const fd = new FormData(form);
+    const secret = String(fd.get('private_notes') || '').trim();
+    if (type === 'lost' && secret.length < 10) {
+      toast('Add one detail only you would know — the agent needs it to prove the item is yours.', 'error');
+      btn.disabled = false; btn.innerHTML = 'Post lost item &amp; start the agents';
+      form.private_notes.focus();
+      return;
+    }
+    try {
+      const tsRaw = fd.get('timestamp');
+      const tsDate = tsRaw ? new Date(tsRaw) : new Date();
+      if (isNaN(tsDate.getTime())) throw new Error('Please enter a valid date and time');
+      const latRaw = String(fd.get('lat') || '').trim();
+      const lngRaw = String(fd.get('lng') || '').trim();
+      const latVal = latRaw ? parseFloat(latRaw) : null;
+      const lngVal = lngRaw ? parseFloat(lngRaw) : null;
+      const body = {
+        type, title: fd.get('title') || '', description: fd.get('description') || '',
+        category: fd.get('category') || '', color: fd.get('color') || '', brand: fd.get('brand') || '',
+        image: imageData,
+        lat: Number.isFinite(latVal) ? latVal : null,
+        lng: Number.isFinite(lngVal) ? lngVal : null,
+        location_text: fd.get('location_text') || '',
+        timestamp: tsDate.toISOString(),
+        contact_name: fd.get('contact_name') || '', contact_email: fd.get('contact_email') || '',
+        private_notes: fd.get('private_notes') || ''
+      };
+      const data = await api('/api/items', { method:'POST', body });
+      if (type === 'lost' && data.item) {
+        addMyLostId(data.item.id);
+        if (body.contact_email) setMyEmail(body.contact_email);
+      }
+      toast(data.matches && data.matches.length ? `${data.matches.length} match(es) found!` : 'Item posted — no strong match yet', 'ok');
+      refreshDrawer();
+      location.hash = `#/item/${data.item.id}`;
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false;
+      btn.innerHTML = 'Try again';
+    }
+  };
+}
+
+/* ---------------- item detail ---------------- */
+function attrGrid(attrs) {
+  if (!attrs || typeof attrs !== 'object') return '';
+  const rows = [
+    ['Category', attrs.category], ['Colour', attrs.color], ['Brand', attrs.brand],
+    ['Material', attrs.material], ['Distinctive marks', attrs.distinctive_marks], ['Size', attrs.size]
+  ].filter(([, v]) => v && String(v).trim() && String(v).toLowerCase() !== 'unknown');
+  if (!rows.length) return '<p class="text-[12px] text-slate-500">No attributes extracted yet.</p>';
+  return `<div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">${rows.map(([k, v]) => `
+    <div><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${k}</div>
+    <div class="text-[13px] font-semibold text-slate-700 mt-0.5 capitalize">${esc(v)}</div></div>`).join('')}</div>`;
+}
+
+function bar(label, val) {
+  const col = val >= 80 ? 'bg-emerald-500' : val >= 65 ? 'bg-lime-500' : val >= 50 ? 'bg-amber-500' : 'bg-slate-400';
+  return `<div class="flex items-center gap-2.5">
+    <span class="w-[68px] text-[11px] font-medium text-slate-500">${label}</span>
+    <span class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden"><span class="block h-full ${col} rounded-full" style="width:${Math.max(2, Math.min(100, val))}%"></span></span>
+    <span class="w-7 text-right text-[11px] font-bold text-slate-600 tabular-nums">${Math.round(val || 0)}</span>
+  </div>`;
+}
+
+function matchCard(m, itemId) {
+  const b = m.breakdown || {};
+  const other = m.candidate || {};
+  return `<div class="card p-4 fade-in">
+    <div class="match-card-layout">
+      <div class="relative match-thumb rounded-xl overflow-hidden bg-slate-100 shrink-0">
+        ${thumb(other, 'w-full h-full')}
+        <span class="absolute top-1.5 left-1.5">${typeBadge(other.type)}</span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-start gap-3">
+          <div class="min-w-0">
+            <a href="#/item/${other.id}" class="font-bold text-[14.5px] leading-snug hover:text-indigo-600 line-clamp-2">${esc(other.title || '')}</a>
+            <div class="flex items-center gap-1.5 text-[11.5px] text-slate-500 mt-1.5">
+              ${icon('pin','w-3.5 h-3.5 shrink-0 text-slate-400')}
+              <span class="truncate">${esc(other.location_text || '—')}</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11.5px] text-slate-400 mt-1">
+              ${icon('clock','w-3.5 h-3.5 shrink-0')}<span>${ago(other.timestamp)}</span>
+            </div>
+          </div>
+          <div class="ml-auto text-center">
+            ${ring(m.confidence)}
+            <div class="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 mt-0.5">match</div>
+          </div>
+        </div>
+        <div class="mt-3 flex items-start gap-2 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
+          <span class="text-indigo-500 shrink-0 mt-0.5">${icon('bot','w-4 h-4')}</span>
+          <p class="text-[12px] text-slate-600 leading-snug">${esc(m.reasoning || 'Similar attributes')}</p>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-x-6 gap-y-1.5 mt-3">
+          ${bar('Visual', b.visual)}${bar('Text', b.description)}${bar('Time', b.time)}${bar('Distance', b.distance)}
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mt-3.5 pt-3 border-t border-slate-100">
+          <span class="pill ring-1 ${STATUS_STYLE[m.status] || STATUS_STYLE.open}">${esc(String(m.status).toUpperCase())}</span>
+          <span class="text-[11px] text-slate-400">${esc(b.time_note || '')}${b.distance_note ? ' · ' + esc(b.distance_note) : ''}</span>
+          <a href="#/chat/${m.id}" class="btn btn-ghost btn-sm ml-auto">${icon('chat','w-4 h-4')} ${esc(t('chat_btn'))}</a>
+          <a href="#/verify/${m.id}?from=${itemId}" class="btn btn-primary btn-sm">${esc(t('verify_btn'))} ${icon('arrowRight','w-4 h-4')}</a>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function viewItem(data) {
+  const it = data.item, matches = data.matches || [];
+  const min = state.config ? state.config.min_match_confidence : 50;
+  return `
+  <div class="max-w-4xl mx-auto">
+    <a href="#/home" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800">${icon('arrowLeft','w-4 h-4')} ${esc(t('all_items'))}</a>
+
+    <div class="card mt-3 overflow-hidden">
+      <div class="grid sm:grid-cols-5">
+        <div id="itemPhotoTrigger" class="sm:col-span-2 relative bg-slate-100 aspect-[4/3] sm:aspect-auto ${it.image ? 'cursor-pointer' : ''}" title="${it.image ? 'Click to zoom photo' : ''}">
+          ${thumb(it, 'w-full h-full')}
+          <div class="absolute top-3 left-3 flex gap-1.5">${typeBadge(it.type)}</div>
+          ${it.image ? `<span class="absolute bottom-2.5 right-2.5 pill bg-black/50 text-white glass-badge text-[10px]">${esc(t('tap_zoom'))}</span>` : ''}
+        </div>
+        <div class="sm:col-span-3 p-5 sm:p-6">
+          <div class="flex items-center gap-2">
+            ${statusBadge(it.status)}
+            <button type="button" id="copyItemLinkBtn" class="pill bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">${esc(t('copy_link'))}</button>
+            <span class="text-[11px] text-slate-400 ml-auto">#${it.id} · ${ago(it.timestamp)}</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight mt-2.5">${esc(it.title)}</h1>
+          <p class="text-[13.5px] text-slate-600 mt-2 leading-relaxed">${esc(it.description || 'No description given.')}</p>
+          <div class="item-meta-grid mt-4 text-[12.5px]">
+            <div class="flex items-start gap-2"><span class="text-slate-400 mt-0.5">${icon('pin','w-4 h-4')}</span><span class="font-semibold text-slate-700">${esc(it.location_text || '—')}</span></div>
+            <div class="flex items-start gap-2"><span class="text-slate-400 mt-0.5">${icon('clock','w-4 h-4')}</span><span class="font-semibold text-slate-700">${dt(it.timestamp)}</span></div>
+            <div class="flex items-start gap-2"><span class="text-slate-400 mt-0.5">${icon('user','w-4 h-4')}</span><span class="font-semibold text-slate-700">${esc(it.contact_name)}</span></div>
+            <div class="flex items-start gap-2 min-w-0"><span class="text-slate-400 mt-0.5">${icon('mail','w-4 h-4')}</span><span class="font-semibold text-slate-700 truncate">${esc(it.contact_email)}</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="border-t border-slate-100 bg-slate-50/60 p-5">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="text-slate-500">${icon('search','w-4 h-4')}</span>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Intake Agent · extracted attributes</span>
+          <span class="pill ring-1 ${it.ai_attributes && it.ai_attributes.source === 'gemini' ? 'bg-indigo-50 text-indigo-700 ring-indigo-200' : 'bg-slate-100 text-slate-600 ring-slate-200'}">${esc((it.ai_attributes && it.ai_attributes.source) || 'local')}</span>
+          ${it.has_secret ? `<span class="pill bg-amber-50 text-amber-700 ring-1 ring-amber-200" title="A private detail is on file for verification">${icon('shield','w-3 h-3')} secret on file</span>` : ''}
+        </div>
+        ${attrGrid(it.ai_attributes)}
+      </div>
+    </div>
+
+    ${it.lat !== null && it.lat !== undefined && it.lng !== null && it.lng !== undefined ? `
+    <div class="card mt-4 overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">${icon('pin','w-3.5 h-3.5')} Where it was ${it.type === 'lost' ? 'lost' : 'found'}</span>
+        <span class="text-[11px] font-semibold text-slate-500 tabular-nums">${Number(it.lat).toFixed(5)}, ${Number(it.lng).toFixed(5)}</span>
+      </div>
+      <div id="itemMap" class="h-56 sm:h-64 bg-slate-100"></div>
+      <div class="px-4 py-2.5 text-[11.5px] text-slate-500 border-t border-slate-100">${esc(it.location_text || '')}</div>
+    </div>` : ''}
+
+    <div class="mt-7">
+      <div class="flex flex-wrap items-end justify-between gap-3 mb-3">
+        <div>
+          <h2 class="text-lg font-extrabold tracking-tight flex items-center gap-2">${esc(t('ranked_matches'))}
+            ${matches.length ? `<span class="pill bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200">${matches.length}</span>` : ''}</h2>
+          <p class="text-[12px] text-slate-500 mt-0.5">Matching Agent · only matches above ${min}% are shown</p>
+        </div>
+        <button id="rematchBtn" class="btn btn-ghost btn-sm">${icon('refresh','w-4 h-4')} ${esc(t('rematch'))}</button>
+      </div>
+      <div class="space-y-3" id="matchList">
+        ${matches.length ? matches.map(m => matchCard(m, it.id)).join('') : `
+          <div class="card p-9 text-center">
+            <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 grid place-items-center mx-auto">${icon('search','w-6 h-6')}</div>
+            <p class="font-bold mt-3 text-[15px]">No match above ${min}% yet</p>
+            <p class="text-[13px] text-slate-500 mt-1 max-w-sm mx-auto">The agents keep scanning every new post of the opposite type. Post the other side to test a match.</p>
+            <a href="#/report/${it.type === 'lost' ? 'found' : 'lost'}" class="btn btn-ghost btn-sm mt-4">Post the opposite side</a>
+          </div>`}
+      </div>
+    </div>
+
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <a href="#/timeline?item=${it.id}" class="btn btn-ghost btn-sm">${icon('layers','w-4 h-4')} This item's agent timeline</a>
+      <a href="#/report/${it.type === 'lost' ? 'found' : 'lost'}" class="btn btn-ghost btn-sm ml-auto">Post the opposite side</a>
+    </div>
+  </div>`;
+}
+
+async function mountItem(id) {
+  $('#app').innerHTML = `<div class="max-w-4xl mx-auto"><div class="skeleton h-64 w-full"></div><div class="skeleton h-24 w-full mt-4"></div></div>`;
+  const data = await api(`/api/items/${id}`);
+  $('#app').innerHTML = viewItem(data);
+  const mapEl = $('#itemMap');
+  if (mapEl && data.item.lat !== null && data.item.lat !== undefined) {
+    const pins = [{ lat: Number(data.item.lat), lng: Number(data.item.lng),
+                    color: data.item.type === 'lost' ? '#e11d48' : '#059669',
+                    label: data.item.type === 'lost' ? 'lost here' : 'found here' }];
+    (data.matches || []).forEach(m => {
+      const c = m.candidate;
+      if (c && c.lat !== null && c.lat !== undefined && !(Number(c.lat) === Number(data.item.lat) && Number(c.lng) === Number(data.item.lng))) {
+        pins.push({ lat: Number(c.lat), lng: Number(c.lng), color: '#4f46e5', label: 'match' });
+      }
+    });
+    initMiniMap(mapEl, { center: { lat: Number(data.item.lat), lng: Number(data.item.lng) }, pins, spanLat: 0.02, label: data.item.location_text });
+  }
+  const btn = $('#rematchBtn');
+  if (btn) btn.onclick = async () => {
+    btn.disabled = true; btn.innerHTML = `${icon('refresh','w-4 h-4 animate-spin')} Matching…`;
+    try { await api(`/api/items/${id}/rematch`, { method:'POST' }); await mountItem(id); toast('Matching re-run', 'ok'); }
+    catch (e) { toast(e.message, 'error'); btn.disabled = false; btn.innerHTML = 'Re-run matching'; }
+  };
+  const photoTrig = $('#itemPhotoTrigger');
+  if (photoTrig && data.item.image) {
+    photoTrig.onclick = () => openLightbox(data.item.image, data.item.title);
+  }
+  const copyBtn = $('#copyItemLinkBtn');
+  if (copyBtn) {
+    copyBtn.onclick = () => copyText(location.href, 'Item link copied');
+  }
+}
+
+/* ---------------- verification ---------------- */
+function viewVerify(match, questions, answers, backId) {
+  const b = match.breakdown || {};
+  const other = match.candidate || {};
+  const answered = answers.filter(a => a && a.trim()).length;
+  return `
+  <div class="max-w-3xl mx-auto">
+    <a href="#/item/${backId}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800">${icon('arrowLeft','w-4 h-4')} Back to item</a>
+
+    <div class="card mt-3 overflow-hidden">
+      <div class="bg-ink text-white p-5 sm:p-6 relative overflow-hidden">
+        <div class="absolute inset-0 grid-pattern opacity-30"></div>
+        <div class="relative">
+          <div class="flex items-center gap-2 text-[11px]">
+            <span class="w-6 h-6 rounded-lg bg-amber1/15 text-amber1 grid place-items-center">${icon('shield','w-4 h-4')}</span>
+            <span class="font-bold text-amber1 uppercase tracking-wider">Verification Agent</span>
+            <span class="ml-auto text-slate-400">match #${match.id} · ${Math.round(match.confidence)}%</span>
+          </div>
+          <h1 class="text-xl font-extrabold tracking-tight mt-3">Prove this ${esc((other.ai_attributes && other.ai_attributes.category) || 'item')} is yours</h1>
+          <p class="text-[12.5px] text-slate-300 mt-1.5 max-w-lg leading-relaxed">Answer from your own memory. The agent compares your answers with details the finder kept private — nothing about the found item is shown here.</p>
+          <a href="#/chat/${match.id}" class="inline-flex items-center gap-1.5 mt-3 text-[12px] font-bold text-amber1 hover:underline">${icon('chat','w-3.5 h-3.5')} Prefer to just talk? Open the chat with the finder</a>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-4" id="chatBody">
+        <div class="flex items-start gap-2.5">
+          <span class="w-8 h-8 rounded-full bg-amber1 text-ink grid place-items-center shrink-0">${icon('shield','w-4 h-4')}</span>
+          <div class="bg-slate-100 rounded-2xl rounded-tl-md px-3.5 py-2.5 text-[13px] max-w-[85%]">I have ${questions.length} questions for you. Only the real owner can answer these.</div>
+        </div>
+        ${questions.map((q, i) => `
+          <div class="flex items-start gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-amber1 text-ink grid place-items-center shrink-0">${icon('shield','w-4 h-4')}</span>
+            <div class="max-w-[85%]">
+              <div class="bg-slate-100 rounded-2xl rounded-tl-md px-3.5 py-2.5 text-[13px] font-medium"><span class="text-slate-400 mr-1">${i+1}.</span>${esc(q.question)}</div>
+              ${q.why ? `<div class="text-[10.5px] text-slate-400 mt-1 ml-1">why: ${esc(q.why)}</div>` : ''}
+            </div>
+          </div>
+          <div class="ml-[42px] verify-ans-wrap">
+            <textarea data-ans="${i}" rows="2" placeholder="Type your answer…" class="ans field text-[13px]">${esc(answers[i] || '')}</textarea>
+          </div>`).join('')}
+
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <span class="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+            ${icon('check','w-3.5 h-3.5')}<span id="ansCount">${answered} of ${questions.length}</span> answered
+          </span>
+          <button id="demoAnsBtn" class="btn btn-ghost btn-sm ml-auto">${icon('sparkle','w-4 h-4')} ${esc(t('autofill_demo'))}</button>
+          <button id="answerBtn" class="btn btn-primary btn-md">${esc(t('submit_answers'))}</button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 pt-3 border-t border-slate-100">
+          ${[['Visual', b.visual], ['Text', b.description], ['Time', b.time], ['Distance', b.distance]].map(([l, v]) => `
+            <div class="text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">${l}</div>
+            <div class="text-[13px] font-extrabold text-slate-700 tabular-nums">${Math.round(v || 0)}%</div></div>`).join('')}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+const VERDICT_STYLE = {
+  verified:  { icon:'check', title:'Verified',  label:'text-emerald-700', value:'text-emerald-700', box:'border-emerald-200 bg-emerald-50/60', btn:'bg-emerald-600 hover:bg-emerald-700 text-white' },
+  uncertain: { icon:'alert', title:'Uncertain', label:'text-amber-700',   value:'text-amber-700',   box:'border-amber-200 bg-amber-50/60',     btn:'bg-white border border-slate-200 text-slate-700' },
+  rejected:  { icon:'alert', title:'Rejected',  label:'text-rose-700',    value:'text-rose-700',    box:'border-rose-200 bg-rose-50/60',       btn:'bg-white border border-slate-200 text-slate-700' }
+};
+function verdictCard(v, matchId) {
+  const st = VERDICT_STYLE[v.verdict] || VERDICT_STYLE.uncertain;
+  return `<div class="card p-5 fade-in ${st.box}">
+    <div class="flex items-center gap-3">
+      <span class="w-11 h-11 rounded-full grid place-items-center ${v.verdict === 'verified' ? 'bg-emerald-600 text-white' : v.verdict === 'rejected' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}">${icon(st.icon,'w-5 h-5')}</span>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider ${st.label}">Verdict</div>
+        <div class="text-xl font-extrabold ${st.value} capitalize leading-none mt-0.5">${esc(v.verdict)}</div>
+      </div>
+      <div class="ml-auto text-right">
+        <div class="text-[26px] font-extrabold text-slate-800 leading-none tabular-nums">${Math.round(v.score)}</div>
+        <div class="text-[9.5px] uppercase font-bold text-slate-400 tracking-wider mt-1">score / 100</div>
+      </div>
+    </div>
+    <div class="mt-3 flex items-start gap-2">
+      <span class="text-indigo-500 shrink-0 mt-0.5">${icon('bot','w-4 h-4')}</span>
+      <p class="text-[12.5px] text-slate-700 leading-snug">${esc(v.reasoning)}</p>
+    </div>
+    ${v.secret_check ? `<div class="mt-3 rounded-lg px-3 py-2 flex items-start gap-2 ${v.secret_check.confirmed ? 'bg-emerald-50 border border-emerald-200' : 'bg-slate-50 border border-slate-200'}">
+      <span class="${v.secret_check.confirmed ? 'text-emerald-600' : 'text-slate-400'} shrink-0 mt-0.5">${icon(v.secret_check.confirmed ? 'check' : 'info', 'w-3.5 h-3.5')}</span>
+      <span class="text-[11.5px] ${v.secret_check.confirmed ? 'text-emerald-800' : 'text-slate-600'} leading-snug">
+        ${v.secret_check.confirmed
+          ? `Both sides independently described the same hidden detail (${v.secret_check.shared_details} matching points) — the owner's secret is confirmed by the finder's notes.`
+          : (v.secret_check.owner_declared && !v.secret_check.finder_noted
+              ? 'The finder left no private notes, so your secret could not be cross-checked. Confirm the detail in person before handing over.'
+              : 'Your declared secret did not match the finder\'s notes — meet in a public place and check the item together.')}
+      </span>
+    </div>` : ''}
+    ${(v.per_question || []).length ? `<div class="mt-3 space-y-1.5">${v.per_question.map((p, i) => `
+      <div class="flex items-start gap-2 text-[12px]">
+        <span class="${p.matched ? 'text-emerald-600' : 'text-slate-400'} mt-0.5">${icon(p.matched ? 'check' : 'info', 'w-3.5 h-3.5')}</span>
+        <span class="text-slate-600">Q${i+1}: ${esc(p.note || '')}</span>
+      </div>`).join('')}</div>` : ''}
+    <div class="mt-4 flex flex-wrap items-center gap-2">
+      ${v.verdict === 'verified'
+        ? `<a href="#/recovery/${matchId}" class="btn btn-md ${st.btn}">Arrange pickup ${icon('arrowRight','w-4 h-4')}</a>`
+        : `<a href="#/home" class="btn btn-ghost btn-md">Back to items</a>`}
+      <span class="text-[11px] text-slate-400">engine: ${esc(v.engine || 'local')}</span>
+    </div>
+  </div>`;
+}
+
+async function mountVerify(matchId) {
+  const data = await api(`/api/matches/${matchId}`);
+  const match = data.match;
+  if (!match) throw new Error('Match not found');
+  const fromId = new URLSearchParams((location.hash.split('?')[1] || '')).get('from');
+  const backId = fromId || (data.lost_item && data.lost_item.id) || '';
+  const existingVer = match.verification;
+  const alreadyVerified = match.status === 'verified' || match.status === 'returned' ||
+    (existingVer && existingVer.verdict === 'verified');
+  let questions = (existingVer && Array.isArray(existingVer.questions) && existingVer.questions.length)
+    ? existingVer.questions : [];
+  let answers = (questions.length && existingVer && Array.isArray(existingVer.answers))
+    ? existingVer.answers : [];
+
+  if (!questions.length && alreadyVerified) {
+    $('#app').innerHTML = `
+      <div class="max-w-3xl mx-auto space-y-4">
+        <a href="#/item/${backId}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800">${icon('arrowLeft','w-4 h-4')} Back to item</a>
+        ${verdictCard({
+          verdict: 'verified',
+          score: (existingVer && existingVer.score) || 85,
+          reasoning: (existingVer && existingVer.reasoning) || 'Ownership was already verified via chat.',
+          engine: 'saved'
+        }, matchId)}
+      </div>`;
+    return;
+  }
+
+  if (!questions.length) {
+    $('#app').innerHTML = `<div class="max-w-3xl mx-auto card p-10 text-center">
+      <div class="w-11 h-11 rounded-full bg-amber-100 text-amber-600 grid place-items-center mx-auto animate-pulse">${icon('shield','w-5 h-5')}</div>
+      <p class="text-sm font-semibold text-slate-700 mt-3">Verification Agent is writing questions…</p></div>`;
+    const v = await api(`/api/matches/${matchId}/verify`, { method:'POST' });
+    questions = v.questions;
+  }
+  $('#app').innerHTML = viewVerify(match, questions, answers, backId);
+
+  if (existingVer && existingVer.verdict) {
+    $('#chatBody').insertAdjacentHTML('beforeend', `<div class="pt-2">${verdictCard({
+      verdict: existingVer.verdict,
+      score: existingVer.score,
+      reasoning: existingVer.reasoning,
+      engine: 'saved'
+    }, matchId)}</div>`);
+    const ab = $('#answerBtn'); if (ab) ab.remove();
+    const db = $('#demoAnsBtn'); if (db) db.classList.add('hidden');
+    $$('.ans').forEach(el => { el.disabled = true; el.classList.add('bg-slate-50', 'text-slate-500'); });
+    return;
+  }
+
+  const sync = () => {
+    const n = $$('.ans').filter(el => el.value.trim()).length;
+    const c = $('#ansCount'); if (c) c.textContent = `${n} of ${questions.length}`;
+  };
+  $$('.ans').forEach(el => el.addEventListener('input', sync));
+
+  $('#demoAnsBtn').onclick = async () => {
+    try {
+      const d = await api(`/api/matches/${matchId}/demo-answers`, { method:'POST' });
+      $$('.ans').forEach((el, i) => { el.value = d.answers[i] || ''; });
+      sync(); toast('Demo answers filled', 'ok');
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
+  $('#answerBtn').onclick = async () => {
+    const btn = $('#answerBtn');
+    const list = $$('.ans').map(el => el.value);
+    if (!list.some(v => v.trim())) return toast('Answer at least one question', 'error');
+    btn.disabled = true; btn.innerHTML = `<span class="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span> Judging…`;
+    try {
+      const res = await api(`/api/matches/${matchId}/answer`, { method:'POST', body:{ answers: list } });
+      $('#chatBody').insertAdjacentHTML('beforeend', `<div class="pt-2">${verdictCard(res.verdict, matchId)}</div>`);
+      btn.remove();
+      $$('.ans').forEach(el => { el.disabled = true; el.classList.add('bg-slate-50', 'text-slate-500'); });
+      $('#demoAnsBtn').classList.add('hidden');
+      $('#chatBody').scrollIntoView({ behavior:'smooth', block:'end' });
+      toast(`Verdict: ${res.verdict.verdict}`, res.verdict.verdict === 'verified' ? 'ok' : 'info');
+      refreshDrawer();
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = false; btn.innerHTML = 'Submit answers';
+    }
+  };
+}
+
+/* ---------------- chat ---------------- */
+const CHAT_SUGGESTIONS = [
+  'There is a yellow smiley sticker on the front pocket',
+  'Inside there is a red water bottle and my calculator',
+  'My name is written in blue ink on the inner tag'
+];
+
+function chatBubble(m, role) {
+  if (m.sender === 'agent') {
+    return `<div class="flex justify-center my-1">
+      <div class="max-w-[88%] bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 flex gap-2 fade-in">
+        <span class="text-amber-600 shrink-0 mt-0.5">${icon('bot','w-4 h-4')}</span>
+        <span class="text-[12.5px] text-amber-900 leading-snug">${esc(m.body)}</span>
+        ${m.meta && m.meta.matched ? `<span class="text-emerald-600 shrink-0 mt-0.5" title="${m.meta.matched_count} detail(s) matched">${icon('check','w-3.5 h-3.5')}</span>` : ''}
+      </div></div>`;
+  }
+  const mine = m.sender === role;
+  const name = m.sender === 'owner' ? 'Owner' : 'Finder';
+  return `<div class="flex ${mine ? 'justify-end' : 'justify-start'} gap-2 fade-in">
+    ${mine ? '' : `<span class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 grid place-items-center text-[10px] font-bold shrink-0">${name[0]}</span>`}
+    <div class="max-w-[78%]">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 ${mine ? 'text-right' : ''}">${name} · ${ago(m.created_at)}</div>
+      <div class="${mine ? 'bg-ink text-white rounded-2xl rounded-br-md' : 'bg-white border border-slate-200 rounded-2xl rounded-bl-md'} px-3.5 py-2.5 text-[13px] leading-snug">${esc(m.body)}</div>
+    </div>
+  </div>`;
+}
+
+function viewChat(data, role, messages, verdict) {
+  const m = data.match, other = m.candidate || {};
+  const ownerMsgs = messages.filter(x => x.sender === 'owner').length;
+  return `
+  <div class="max-w-3xl mx-auto">
+    <a href="#/item/${m.lost_item_id}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800">${icon('arrowLeft','w-4 h-4')} Back to item</a>
+
+    <div class="card mt-3 overflow-hidden flex flex-col" style="min-height:62vh">
+      <div class="bg-ink text-white p-4 sm:p-5">
+        <div class="flex items-center gap-3">
+          <span class="w-9 h-9 rounded-xl bg-white/10 grid place-items-center">${icon('chat','w-4 h-4')}</span>
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Chat · match #${m.id} · ${Math.round(m.confidence)}%</div>
+            <div class="font-extrabold text-[15px] truncate">${esc(other.title || 'Item')}</div>
+          </div>
+          <span class="ml-auto">${statusBadge(m.status)}</span>
+        </div>
+        <div class="mt-3 flex items-center gap-2">
+          <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">You are</span>
+          <div class="flex gap-1 bg-white/10 rounded-lg p-1">
+            ${['owner','finder'].map(r => `<button data-role="${r}" class="px-2.5 py-1 rounded-md text-[11.5px] font-bold transition ${role === r ? 'bg-amber1 text-ink' : 'text-slate-300 hover:bg-white/10'}">${r === 'owner' ? 'the owner' : 'the finder'}</button>`).join('')}
+          </div>
+          <span class="text-[11px] text-slate-400 ml-auto hidden sm:inline">The Verification Agent reads this chat</span>
+        </div>
+      </div>
+
+      ${role === 'finder' ? `<div class="px-4 pt-3"><div class="rounded-xl bg-amber-50 border border-amber-200 p-3">
+        <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">${icon('shield','w-3.5 h-3.5')} Your private notes (finder only)</div>
+        <p class="text-[12px] text-amber-900 mt-1.5 leading-snug">${esc(data.brief && data.brief.private_notes ? data.brief.private_notes : 'You did not add private details when you posted.')}</p>
+        <p class="text-[10.5px] text-amber-700/80 mt-1.5">The claimant can never see this. Use it to reply, and do not copy it word for word.</p>
+      </div></div>` : ''}
+
+      <div id="chatList" class="flex-1 overflow-y-auto scroll-thin p-4 space-y-3 bg-slate-50/60" style="max-height:46vh">
+        ${messages.length ? messages.map(x => chatBubble(x, role)).join('') : `<p class="text-center text-[12.5px] text-slate-500 py-8">No messages yet. ${role === 'owner' ? 'Tell the finder something only the owner would know.' : 'Wait for the owner to describe the item.'}</p>`}
+      </div>
+
+      <div id="verdictSlot">${verdict ? verdictCard(verdict, m.id) : ''}</div>
+
+      <div class="border-t border-slate-100 p-3 sm:p-4">
+        ${role === 'owner' ? `<div class="flex flex-wrap gap-1.5 mb-2">${CHAT_SUGGESTIONS.map(t => `<button class="suggest chip hover:bg-indigo-50 hover:text-indigo-700 text-left">${esc(t)}</button>`).join('')}</div>` : ''}
+        <div class="flex items-end gap-2">
+          <textarea id="chatInput" rows="2" placeholder="${role === 'owner' ? 'Describe a detail only the owner would know…' : 'Reply to the owner…'}" class="field text-[13px] flex-1"></textarea>
+          <button id="sendBtn" class="btn btn-primary btn-md h-[42px]">${icon('send','w-4 h-4')} Send</button>
+        </div>
+        <div class="flex items-center gap-2 mt-2.5">
+          <span id="ownerMsgCount" class="text-[11px] text-slate-400">${ownerMsgs} message(s) from the owner</span>
+          <button id="verifyChatBtn" class="btn btn-ghost btn-sm ml-auto" ${ownerMsgs ? '' : 'disabled'}>${icon('shield','w-4 h-4')} Verify ownership from this chat</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+let chatPoll = null;
+
+async function mountChat(matchId) {
+  clearInterval(chatPoll);
+  const [data, msgs] = await Promise.all([
+    api(`/api/matches/${matchId}`),
+    api(`/api/matches/${matchId}/messages`)
+  ]);
+  if (!data.match) throw new Error('Match not found');
+  try { data.brief = await api(`/api/matches/${matchId}/finder-brief`); } catch (e) { data.brief = {}; }
+
+  let role = state.chatRole || 'owner';
+  let messages = msgs.messages || [];
+  const existingVer = data.match.verification;
+  let verdict = (existingVer && existingVer.verdict) ? {
+    verdict: existingVer.verdict,
+    score: existingVer.score,
+    reasoning: existingVer.reasoning,
+    engine: 'saved'
+  } : null;
+
+  const paint = () => {
+    $('#app').innerHTML = viewChat(data, role, messages, verdict);
+    const list = $('#chatList');
+    if (list) list.scrollTop = list.scrollHeight;
+
+    $$('[data-role]').forEach(b => b.onclick = () => {
+      state.chatRole = b.dataset.role; role = b.dataset.role; paint();
+    });
+    $$('.suggest').forEach(b => b.onclick = () => {
+      const i = $('#chatInput'); i.value = b.textContent.trim(); i.focus();
+    });
+    const send = async () => {
+      const input = $('#chatInput');
+      const body = input.value.trim();
+      if (!body) return;
+      const btn = $('#sendBtn');
+      btn.disabled = true;
+      btn.innerHTML = `<span class="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span> Sending…`;
+      input.value = '';
+      try {
+        const res = await api(`/api/matches/${matchId}/messages`, { method:'POST', body:{ sender: role, body } });
+        messages = res.messages;
+        verdict = null;
+        paint();
+        refreshDrawer();
+      } catch (e) {
+        toast(e.message, 'error');
+        input.value = body; btn.disabled = false;
+        btn.innerHTML = `${icon('send','w-4 h-4')} Send`;
+      }
+    };
+    $('#sendBtn').onclick = send;
+    $('#chatInput').onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    };
+    const vb = $('#verifyChatBtn');
+    if (vb) vb.onclick = async () => {
+      vb.disabled = true; vb.innerHTML = `${icon('shield','w-4 h-4 animate-pulse')} Checking…`;
+      try {
+        const res = await api(`/api/matches/${matchId}/verify-chat`, { method:'POST' });
+        verdict = res.verdict;
+        data.match.status = res.verdict.verdict;
+        paint();
+        refreshDrawer();
+        toast(`Verdict: ${res.verdict.verdict}`, res.verdict.verdict === 'verified' ? 'ok' : 'info');
+      } catch (e) {
+        toast(e.message, 'error');
+        vb.disabled = false; vb.innerHTML = 'Verify ownership from this chat';
+      }
+    };
+  };
+  paint();
+
+  chatPoll = setInterval(async () => {
+    if (!location.hash.startsWith('#/chat/')) { clearInterval(chatPoll); return; }
+    try {
+      const res = await api(`/api/matches/${matchId}/messages`);
+      if ((res.messages || []).length !== messages.length) {
+        messages = res.messages;
+        const list = $('#chatList');
+        if (list) { list.innerHTML = messages.map(x => chatBubble(x, role)).join(''); list.scrollTop = list.scrollHeight; }
+        const ownerCount = messages.filter(x => x.sender === 'owner').length;
+        const cntEl = $('#ownerMsgCount');
+        if (cntEl) cntEl.textContent = `${ownerCount} message(s) from the owner`;
+        const vb = $('#verifyChatBtn');
+        if (vb && ownerCount > 0) vb.disabled = false;
+      }
+    } catch (e) { /* ignore polling errors */ }
+  }, 3000);
+}
+
+/* ---------------- recovery ---------------- */
+function viewRecovery(match) {
+  const notes = match.notifications || [];
+  const plan = match.plan || {};
+  const isReturned = match.status === 'returned';
+  return `
+  <div class="max-w-3xl mx-auto">
+    <a href="#/home" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800">${icon('arrowLeft','w-4 h-4')} Home</a>
+
+    <div class="card mt-3 overflow-hidden">
+      <div class="relative overflow-hidden ${isReturned ? 'bg-gradient-to-r from-teal-600 to-emerald-600' : 'bg-gradient-to-r from-emerald-600 to-teal-600'} text-white p-5 sm:p-6">
+        <div class="absolute inset-0 grid-pattern opacity-25"></div>
+        <div class="relative flex items-center gap-3">
+          <span class="w-11 h-11 rounded-full bg-white/15 grid place-items-center">${icon(isReturned ? 'check' : 'handshake','w-5 h-5')}</span>
+          <div>
+            <div class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-100">Recovery Agent</div>
+            <h1 class="text-xl font-extrabold tracking-tight mt-0.5">${isReturned ? 'Item returned' : 'Pickup plan ready'}</h1>
+            <p class="text-[12px] text-emerald-100/90 mt-1">${isReturned ? 'Both items are closed. Nice work.' : 'Ownership verified — both people have been notified.'}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-4">
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div class="rounded-xl border border-slate-200 p-4">
+            <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">${icon('pin','w-3.5 h-3.5')} ${esc(t('recovery_spot'))}</div>
+            <div class="font-bold text-[13.5px] mt-1.5 leading-snug">${esc(plan.pickup_spot || '—')}</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4">
+            <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">${icon('clock','w-3.5 h-3.5')} ${esc(t('recovery_time'))}</div>
+            <div class="font-bold text-[13.5px] mt-1.5 leading-snug">${esc(plan.pickup_time || '—')}</div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-200 p-3.5 flex items-start gap-2.5">
+          <span class="text-amber-600 shrink-0 mt-0.5">${icon('shield','w-4 h-4')}</span>
+          <p class="text-[12px] text-amber-800 leading-snug"><span class="font-bold">Safety tip:</span> ${esc(plan.safety_tip || '')}</p>
+        </div>
+
+        <button type="button" id="copyPlanBtn" class="btn btn-ghost btn-sm">${esc(t('copy_plan'))}</button>
+
+        <div>
+          <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">${icon('mail','w-3.5 h-3.5')} Simulated notifications</div>
+          <div class="space-y-2">
+            ${notes.map(n => `
+              <div class="border border-slate-200 rounded-xl p-3.5">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 grid place-items-center text-[10px] font-bold shrink-0">${esc(initials(n.recipient))}</span>
+                  <span class="font-semibold text-[12px] truncate">${esc(n.recipient)}</span>
+                  <span class="ml-auto text-[10.5px] text-slate-400 whitespace-nowrap">${esc(n.channel)} · ${ago(n.created_at)}</span>
+                </div>
+                <p class="text-[12.5px] text-slate-700 mt-2 leading-relaxed">${esc(n.message)}</p>
+              </div>`).join('') || '<p class="text-[12px] text-slate-500">No notifications recorded.</p>'}
+          </div>
+        </div>
+
+        ${isReturned
+          ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-5 text-center">
+               <div class="w-12 h-12 rounded-full bg-emerald-600 text-white grid place-items-center mx-auto">${icon('check','w-6 h-6')}</div>
+               <p class="font-extrabold text-emerald-800 mt-3">Marked as returned</p>
+               <p class="text-[12px] text-emerald-700/80 mt-1">Both items are closed. Great teamwork.</p>
+             </div>
+             <a href="#/timeline" class="btn btn-ghost btn-md w-full">${icon('layers','w-4 h-4')} See the full agent timeline</a>`
+          : `<button id="returnBtn" class="btn btn-lg w-full bg-emerald-600 hover:bg-emerald-700 text-white">${icon('check','w-5 h-5')} ${esc(t('mark_returned'))}</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+async function mountRecovery(matchId) {
+  const data = await api(`/api/matches/${matchId}`);
+  const match = data.match;
+  if (!match) throw new Error('Match not found');
+  const hasPlan = match.plan && match.plan.pickup_spot;
+  if (!hasPlan) {
+    $('#app').innerHTML = `<div class="max-w-3xl mx-auto card p-10 text-center">
+      <div class="w-11 h-11 rounded-full bg-emerald-100 text-emerald-600 grid place-items-center mx-auto animate-pulse">${icon('handshake','w-5 h-5')}</div>
+      <p class="text-sm font-semibold text-slate-700 mt-3">Recovery Agent is arranging the handover…</p></div>`;
+    const res = await api(`/api/matches/${matchId}/recover`, { method:'POST' });
+    match.plan = res.plan;
+    match.notifications = [
+      { recipient: data.found_item.contact_email, channel:'in-app (simulated)', message: res.plan.finder_message, created_at: new Date().toISOString() },
+      { recipient: data.lost_item.contact_email, channel:'in-app (simulated)', message: res.plan.owner_message, created_at: new Date().toISOString() }
+    ];
+    match.status = 'verified';
+  }
+  match.plan = match.plan || {};
+  $('#app').innerHTML = viewRecovery(match);
+  const copyPlanBtn = $('#copyPlanBtn');
+  if (copyPlanBtn) {
+    copyPlanBtn.onclick = () => {
+      const p = match.plan || {};
+      copyText(`FindFuse Pickup Plan\nSpot: ${p.pickup_spot || '-'}\nTime: ${p.pickup_time || '-'}\nTip: ${p.safety_tip || '-'}`, 'Pickup plan copied');
+    };
+  }
+  const btn = $('#returnBtn');
+  if (btn) btn.onclick = async () => {
+    btn.disabled = true; btn.innerHTML = `<span class="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span> Closing…`;
+    try {
+      await api(`/api/matches/${matchId}/return`, { method:'POST' });
+      await mountRecovery(matchId);
+      toast('Item marked as returned', 'ok');
+      refreshDrawer();
+    } catch (e) { toast(e.message, 'error'); btn.disabled = false; btn.innerHTML = 'Mark as returned'; }
+  };
+  refreshDrawer();
+}
+
+/* ---------------- my registered lost items ---------------- */
+async function mountMyLost() {
+  const savedEmail = getMyEmail();
+  $('#app').innerHTML = `
+  <div class="max-w-4xl mx-auto">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-ink">${esc(t('mylost_title'))}</h1>
+        <p class="text-[12.5px] text-slate-500 mt-1">${esc(t('mylost_sub'))}</p>
+      </div>
+      <a href="#/report/lost" class="btn btn-primary btn-sm">${icon('search', 'w-4 h-4')} ${esc(t('mylost_btn'))}</a>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <form id="myEmailForm" class="flex flex-wrap items-center gap-2">
+        <div class="relative flex-1 min-w-[200px]">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">${icon('mail', 'w-4 h-4')}</span>
+          <input id="myEmailInput" type="email" value="${esc(savedEmail)}" placeholder="${esc(t('email_ph'))}" class="field pl-9 py-2 text-[13px] w-full">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">${esc(t('find_email'))}</button>
+        <button type="button" id="clearEmailBtn" class="btn btn-ghost btn-sm ${savedEmail ? '' : 'hidden'}">${esc(t('clear'))}</button>
+      </form>
+    </div>
+
+    <div id="myLostSummary" class="flex flex-wrap gap-2 mb-4"></div>
+    <div id="myLostList" class="space-y-3">${skeletonCards(3)}</div>
+  </div>`;
+
+  const loadList = async () => {
+    const myIds = new Set(getMyLostIds());
+    const email = ($('#myEmailInput') ? $('#myEmailInput').value : '').trim();
+    const clr = $('#clearEmailBtn');
+    if (clr) clr.classList.toggle('hidden', !email);
+    const [allLostRes, emailRes] = await Promise.all([
+      api('/api/items?type=lost&limit=200'),
+      email ? api(`/api/items?type=lost&email=${encodeURIComponent(email)}&limit=200`) : Promise.resolve({ items: [] })
+    ]);
+    const byId = new Map();
+    (allLostRes.items || []).forEach(it => { if (myIds.has(it.id)) byId.set(it.id, { ...it, _source: 'browser' }); });
+    (emailRes.items || []).forEach(it => { byId.set(it.id, { ...it, _source: myIds.has(it.id) ? 'both' : 'email' }); });
+    const items = [...byId.values()];
+    const sum = $('#myLostSummary');
+    if (sum) {
+      const matched = items.filter(i => (i.match_count || 0) > 0 || ['matched', 'verifying', 'verified'].includes(i.status)).length;
+      const returned = items.filter(i => i.status === 'returned').length;
+      sum.innerHTML = items.length ? `
+        <span class="pill bg-white text-slate-700 ring-1 ring-slate-200">${items.length} registered</span>
+        <span class="pill bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200">${matched} with matches</span>
+        <span class="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">${returned} returned</span>` : '';
+    }
+    const box = $('#myLostList');
+    if (!box) return;
+    if (!items.length) {
+      box.innerHTML = `
+        <div class="card p-10 text-center">
+          <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-500 grid place-items-center mx-auto">${icon('bag', 'w-6 h-6')}</div>
+          <p class="font-bold text-[15px] mt-3 text-ink">No registered lost items found</p>
+          <p class="text-[13px] text-slate-500 mt-1 max-w-md mx-auto">When you submit a lost item (or run the demo), it automatically appears here so you can check match scores and verify ownership anytime.</p>
+          <div class="mt-5 flex flex-wrap justify-center gap-2">
+            <a href="#/report/lost" class="btn btn-primary btn-sm">Report a lost item</a>
+            <button type="button" id="myLostDemoBtn" class="btn btn-amber btn-sm">${icon('play', 'w-4 h-4')} Try Demo</button>
+          </div>
+        </div>`;
+      const db = $('#myLostDemoBtn');
+      if (db) db.onclick = runDemo;
+      return;
+    }
+    box.innerHTML = items.map(it => {
+      const mc = it.match_count || 0;
+      return `<div class="card p-4 fade-in">
+        <div class="match-card-layout">
+          <a href="#/item/${it.id}" class="relative match-thumb rounded-xl overflow-hidden bg-slate-100 shrink-0 block">
+            ${thumb(it, 'w-full h-full')}
+            <span class="absolute top-1.5 left-1.5">${typeBadge(it.type)}</span>
+          </a>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-start gap-2">
+              <a href="#/item/${it.id}" class="font-bold text-[15px] text-ink hover:text-indigo-600 transition leading-snug">${esc(it.title)}</a>
+              <div class="ml-auto flex items-center gap-1.5">
+                ${mc > 0 ? `<span class="pill bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200">${mc} match${mc === 1 ? '' : 'es'}</span>` : ''}
+                ${statusBadge(it.status)}
+              </div>
+            </div>
+            <p class="text-[12.5px] text-slate-500 mt-1.5 line-clamp-2">${esc(it.description || 'No description given.')}</p>
+            <div class="flex flex-wrap items-center gap-3 text-[11.5px] text-slate-500 mt-2.5">
+              <span class="flex items-center gap-1">${icon('pin', 'w-3.5 h-3.5 text-indigo-500')} ${esc(it.location_text || 'Location not given')}</span>
+              <span class="flex items-center gap-1 text-slate-400">${icon('clock', 'w-3.5 h-3.5')} ${ago(it.timestamp)}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100">
+              ${myIds.has(it.id) ? `<button type="button" data-forget="${it.id}" class="btn btn-ghost btn-sm text-slate-500">${esc(t('hide_list'))}</button>` : ''}
+              <a href="#/item/${it.id}" class="btn btn-primary btn-sm ml-auto">${esc(t('view_matches'))} ${icon('arrowRight', 'w-4 h-4')}</a>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    $$('[data-forget]').forEach(b => {
+      b.onclick = () => { removeMyLostId(b.dataset.forget); loadList(); toast('Removed from this device list', 'info'); };
+    });
+  };
+
+  await loadList();
+  $('#myEmailForm').onsubmit = (e) => {
+    e.preventDefault();
+    setMyEmail($('#myEmailInput').value);
+    loadList();
+  };
+  const clr = $('#clearEmailBtn');
+  if (clr) clr.onclick = () => {
+    $('#myEmailInput').value = '';
+    setMyEmail('');
+    mountMyLost();
+  };
+}
+
+/* ---------------- timeline ---------------- */
+let timelineSig = '';
+async function mountTimeline(itemId) {
+  const acts = await loadActivity(150);
+  const filtered = itemId ? acts.filter(a => String(a.item_id) === String(itemId)) : acts;
+  timelineSig = filtered.map(a => a.id).join(',');
+  const agents = ['all', ...new Set(acts.map(a => a.agent))];
+  const shown = state.timelineAgent === 'all' ? filtered : filtered.filter(a => a.agent === state.timelineAgent);
+  $('#app').innerHTML = `
+  <div class="max-w-3xl mx-auto">
+    <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <div>
+        <h1 class="text-xl font-extrabold tracking-tight">${esc(t('timeline_title'))}</h1>
+        <p class="text-[12px] text-slate-500 mt-0.5">${esc(t('timeline_sub'))}${itemId ? ' · item #' + esc(itemId) : ''}</p>
+      </div>
+      <span class="pill bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot"></span>${esc(t('live'))}</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5 mb-4">
+      ${agents.map(a => `<button data-agent="${esc(a)}" class="agentFilter chip ${state.timelineAgent === a ? 'bg-ink text-white' : 'hover:bg-slate-200'}">${a === 'all' ? esc(t('all_agents')) : esc(a.replace(' Agent',''))}</button>`).join('')}
+      ${itemId ? `<a href="#/timeline" class="chip ml-auto hover:bg-slate-200">Show all activity</a>` : ''}
+    </div>
+    <div id="timelineList">${timelineList(shown)}</div>
+  </div>`;
+  $$('.agentFilter').forEach(b => b.onclick = () => { state.timelineAgent = b.dataset.agent; mountTimeline(itemId); });
+}
+
+async function refreshTimelineList(itemId) {
+  const acts = await loadActivity(150);
+  const filtered = itemId ? acts.filter(a => String(a.item_id) === String(itemId)) : acts;
+  const sig = filtered.map(a => a.id).join(',');
+  if (sig === timelineSig) return;
+  timelineSig = sig;
+  const shown = state.timelineAgent === 'all' ? filtered : filtered.filter(a => a.agent === state.timelineAgent);
+  const list = $('#timelineList');
+  if (list) list.innerHTML = timelineList(shown);
+}
+
+/* ---------------- demo ---------------- */
+async function runDemo() {
+  const btn = $('#demoBtn');
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="w-4 h-4 rounded-full border-2 border-ink/30 border-t-ink animate-spin"></span>`;
+  try {
+    const data = await api('/api/demo/run', { method:'POST' });
+    if (data.item) addMyLostId(data.item.id);
+    const m = (data.matches || [])[0];
+    toast(m ? `Demo item posted · best match ${Math.round(m.confidence)}%` : 'Demo item posted — no match found', 'ok');
+    location.hash = m ? `#/verify/${m.id}` : `#/item/${data.item.id}`;
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = original;
+  }
+}
+
+/* ---------------- smart AI assistant ---------------- */
+const ASSISTANT_ACTIONS = {
+  report_lost:  { label: 'Report lost item',  href: '#/report/lost' },
+  report_found: { label: 'Report found item', href: '#/report/found' },
+  timeline:     { label: 'Agent timeline',    href: '#/timeline' },
+  run_demo:     { label: 'Run 60s demo',      demo: true }
+};
+const aiState = {
+  open: false,
+  busy: false,
+  messages: [
+    {
+      role: 'assistant',
+      text: 'Hi! I am FindFuse AI. Ask me to search items across India (like "blue iPhone Delhi", "Marine Drive bottle", or "Indiranagar backpack"), check live stats, or guide your next step.',
+      items: [],
+      actions: ['report_lost', 'report_found', 'run_demo']
+    }
+  ]
+};
+
+function renderAssistant() {
+  const box = $('#aiMsgs');
+  if (!box) return;
+  box.innerHTML = aiState.messages.map((m) => {
+    if (m.role === 'user') {
+      return `<div class="flex justify-end"><div class="max-w-[85%] bg-ink text-white rounded-2xl rounded-br-md px-3.5 py-2 text-[12.5px] leading-snug">${esc(m.text)}</div></div>`;
+    }
+    const itemsHtml = (m.items && m.items.length) ? `<div class="mt-2 space-y-1.5">${m.items.map((it) => `
+      <a href="#/item/${it.id}" class="block bg-slate-50 hover:bg-indigo-50/60 border border-slate-200 rounded-xl px-2.5 py-2 transition">
+        <div class="flex items-center gap-1.5">${typeBadge(it.type)} <span class="text-[12px] font-bold text-ink truncate">${esc(it.title)}</span></div>
+        <div class="text-[11px] text-slate-500 mt-1 truncate">${esc(it.location_text || '')}</div>
+      </a>`).join('')}</div>` : '';
+    const actHtml = (m.actions && m.actions.length) ? `<div class="mt-2 flex flex-wrap gap-1.5">${m.actions.map((k) => {
+      const a = ASSISTANT_ACTIONS[k];
+      if (!a) return '';
+      if (a.demo) return `<button type="button" class="ai-demo chip bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">${esc(a.label)}</button>`;
+      return `<a href="${a.href}" class="chip bg-indigo-50 text-indigo-700 hover:bg-indigo-100">${esc(a.label)}</a>`;
+    }).join('')}</div>` : '';
+    return `<div class="flex justify-start"><div class="max-w-[92%] bg-white border border-slate-200 rounded-2xl rounded-bl-md px-3.5 py-2.5 text-[12.5px] text-slate-700 leading-snug shadow-sm">
+      <div>${esc(m.text)}</div>${itemsHtml}${actHtml}
+    </div></div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+  $$('.ai-demo').forEach((b) => { b.onclick = () => { toggleAssistant(false); runDemo(); }; });
+}
+
+function toggleAssistant(force) {
+  aiState.open = typeof force === 'boolean' ? force : !aiState.open;
+  const panel = $('#aiPanel');
+  if (!panel) return;
+  panel.classList.toggle('hidden', !aiState.open);
+  if (aiState.open) {
+    renderAssistant();
+    const inp = $('#aiInput');
+    if (inp) setTimeout(() => inp.focus(), 50);
+  }
+}
+
+async function sendAssistant(textArg) {
+  if (aiState.busy) return;
+  const inp = $('#aiInput');
+  const sendBtn = $('#aiSend');
+  const text = (typeof textArg === 'string' ? textArg : (inp ? inp.value : '')).trim();
+  if (!text) return;
+  if (inp && typeof textArg !== 'string') inp.value = '';
+  aiState.messages.push({ role: 'user', text });
+  aiState.busy = true;
+  if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '…'; }
+  renderAssistant();
+  try {
+    const res = await api('/api/assistant/chat', {
+      method: 'POST',
+      body: {
+        message: text,
+        history: aiState.messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+        route: location.hash || '#/home'
+      }
+    });
+    aiState.messages.push({
+      role: 'assistant',
+      text: res.reply || 'Done.',
+      items: res.items || [],
+      actions: res.actions || []
+    });
+  } catch (err) {
+    aiState.messages.push({ role: 'assistant', text: 'Sorry, I hit a snag: ' + err.message, items: [], actions: [] });
+  } finally {
+    aiState.busy = false;
+    if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = 'Send'; }
+    renderAssistant();
+  }
+}
+
+/* =========================================================================
+   ROUTER
+   ========================================================================= */
+function setActiveNav(view) {
+  $$('[data-nav]').forEach(a => {
+    const on = a.dataset.nav === view;
+    a.className = `px-3 py-2 rounded-lg transition ${on ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white hover:bg-white/10'}`;
+  });
+  $$('[data-mnav]').forEach(a => {
+    a.classList.toggle('active', a.dataset.mnav === view);
+  });
+}
+
+async function route() {
+  const hash = location.hash || '#/home';
+  const [path, query] = hash.slice(2).split('?');
+  const parts = path.split('/');
+  const params = new URLSearchParams(query || '');
+  const app = $('#app');
+  const navKey = parts[0] === 'timeline' ? 'timeline'
+    : parts[0] === 'my-lost' ? 'my-lost'
+    : (parts[0] === 'report' ? (parts[1] === 'found' ? 'found' : 'lost') : 'home');
+  setActiveNav(navKey);
+  try {
+    if (parts[0] === '' || parts[0] === 'home') {
+      app.innerHTML = viewHome(); await mountHome();
+    } else if (parts[0] === 'my-lost') {
+      await mountMyLost();
+    } else if (parts[0] === 'report') {
+      const type = parts[1] === 'found' ? 'found' : 'lost';
+      app.innerHTML = viewReport(type); mountReport(type);
+    } else if (parts[0] === 'item' || parts[0] === 'matches') {
+      await mountItem(parts[1]);
+    } else if (parts[0] === 'verify') {
+      await mountVerify(parts[1]);
+    } else if (parts[0] === 'chat') {
+      await mountChat(parts[1]);
+    } else if (parts[0] === 'recovery') {
+      await mountRecovery(parts[1]);
+    } else if (parts[0] === 'timeline') {
+      await mountTimeline(params.get('item'));
+    } else {
+      app.innerHTML = viewHome(); await mountHome();
+    }
+  } catch (err) {
+    app.innerHTML = `<div class="max-w-xl mx-auto card p-8 text-center">
+      <div class="w-11 h-11 rounded-full bg-rose-100 text-rose-600 grid place-items-center mx-auto">${icon('alert','w-5 h-5')}</div>
+      <p class="font-bold mt-3">Something went wrong</p>
+      <p class="text-sm text-slate-600 mt-1">${esc(err.message)}</p>
+      <a href="#/home" class="btn btn-primary btn-sm mt-4">Back home</a>
+    </div>`;
+  }
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener('hashchange', route);
+window.addEventListener('DOMContentLoaded', async () => {
+  try {
+    state.config = await api('/api/config');
+  } catch (e) { /* header stays minimal */ }
+  const ls = $('#langSelect');
+  if (ls) {
+    ls.value = getLang();
+    ls.onchange = () => setLang(ls.value);
+  }
+  applyStaticI18n();
+  $('#demoBtn').onclick = runDemo;
+  const tb = $('#themeBtn');
+  if (tb) {
+    applyTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+    tb.onclick = toggleTheme;
+  }
+  $('#drawerClose').onclick = closeDrawer;
+  $('#overlay').onclick = closeDrawer;
+  $('#fullLogLink').onclick = closeDrawer;
+  $('#aiFab').onclick = () => toggleAssistant();
+  $('#aiClose').onclick = () => toggleAssistant(false);
+  $('#aiSend').onclick = () => sendAssistant();
+  $('#aiInput').onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAssistant(); }
+  };
+  const lb = $('#lightbox'), lbc = $('#lightboxClose');
+  if (lb) lb.onclick = (e) => { if (e.target === lb) closeLightbox(); };
+  if (lbc) lbc.onclick = closeLightbox;
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+  $$('.ai-prompt').forEach((b) => { b.onclick = () => sendAssistant(b.dataset.q); });
+  refreshDrawer();
+  route();
+  setInterval(() => {
+    refreshDrawer();
+    if ((location.hash || '').startsWith('#/timeline')) {
+      refreshTimelineList(new URLSearchParams((location.hash.split('?')[1] || '')).get('item'));
+    }
+  }, 4000);
+});
+</script>
+</body>
+</html>
