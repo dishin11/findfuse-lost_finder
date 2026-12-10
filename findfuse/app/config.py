@@ -35,7 +35,7 @@ AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "25"))
 # ---------------------------------------------------------------------------
 # App settings
 # ---------------------------------------------------------------------------
-DB_PATH = os.getenv("FINDIT_DB", str(BASE_DIR / "findit.db"))
+DB_PATH = os.getenv("FINDIT_DB", "/tmp/findit.db" if os.getenv("VERCEL") else str(BASE_DIR / "findit.db"))
 MIN_MATCH_CONFIDENCE = int(os.getenv("MIN_MATCH_CONFIDENCE", "50"))
 MAX_MATCHES = 3
 SEED_ON_START = os.getenv("FINDIT_SEED", "1") != "0"
